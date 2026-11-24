@@ -15,6 +15,7 @@ public sealed class LoginCommandHandler(
     IJwtTokenGenerator jwtTokenGenerator,
     IRefreshTokenGenerator refreshTokenGenerator,
     IRefreshTokenRepository refreshTokenRepository,
+    IRefreshTokenHasher refreshTokenHasher,
     IOptions<JwtSettings> jwtOptions) 
     : IRequestHandler<LoginCommand, Result<AuthResponse>>
 {
@@ -23,7 +24,7 @@ public sealed class LoginCommandHandler(
     public async Task<Result<AuthResponse>> Handle(LoginCommand request, CancellationToken cancellationToken)
     {
         var email = request.Email.Trim();
-        var password = request.Password.Trim();
+        var password = request.Password;
 
         // Check if email is not confirmed
         var pendingUser = await pendingStore.GetAsync(email, cancellationToken);
@@ -32,7 +33,7 @@ public sealed class LoginCommandHandler(
 
 
         // validate request
-        var validatedResult = await identityService.ValidateCredentialsAsync(email, password, cancellationToken);
+        var validatedResult = await identityService.ValidateCredentialsAsync(email, password);
 
         if (validatedResult.IsFailure)
             return Result<AuthResponse>.Failure(validatedResult.Error!);
@@ -40,23 +41,34 @@ public sealed class LoginCommandHandler(
         var user = validatedResult.Value;
 
         // get user roles
-        var roles = await identityService.GetRolesAsync(user.UserId, cancellationToken);
+        var roles = await identityService.GetRolesAsync(user.UserId);
+
+        var sessionId = Guid.NewGuid();
 
         // create Access token
         var accessToken = jwtTokenGenerator.GenerateToken(
             user.UserId,
             email,
             user.DisplayName,
-            roles);
+            roles,
+            user.SecurityStamp,
+            sessionId);
 
         // create string RefreshToken
-        var refreshTokenString = refreshTokenGenerator.GenerateRefreshToken();
+        var rawRefreshToken = refreshTokenGenerator.GenerateRefreshToken();
+
+        // hash raw refresh token to store in the database
+        var refreshTokenHash = refreshTokenHasher.Hash(rawRefreshToken);
 
         // create RefreshToken entity
-        var refreshTokenEntity = Domain.Entities.RefreshToken.Create(
-            refreshTokenString,
+        var refreshTokenResult = Domain.Entities.RefreshToken.Create(
+            refreshTokenHash,
             DateTimeOffset.UtcNow.AddDays(_jwtSettings.RefreshTokenExpirationDays),
-            user.UserId);
+            user.UserId,
+            sessionId);
+
+        if (refreshTokenResult.IsFailure)
+            return Result<AuthResponse>.Failure(refreshTokenResult.Error!);
 
         // limit sessions/devices
         var activeTokens = await refreshTokenRepository.GetActiveTokensForUserAsync(user.UserId, cancellationToken);
@@ -74,12 +86,12 @@ public sealed class LoginCommandHandler(
         }
 
         // add RefreshToken to the database
-        refreshTokenRepository.Add(refreshTokenEntity);
+        refreshTokenRepository.Add(refreshTokenResult.Value);
         await refreshTokenRepository.SaveChangesAsync(cancellationToken);
 
         var response = new AuthResponse(
             accessToken.AccessToken,
-            refreshTokenString,
+            rawRefreshToken,
             accessToken.ExpireAtUtc);
 
         return Result<AuthResponse>.Success(response);

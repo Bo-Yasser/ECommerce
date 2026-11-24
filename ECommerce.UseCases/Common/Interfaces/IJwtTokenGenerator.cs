@@ -8,6 +8,8 @@ public interface IJwtTokenGenerator
         Guid userId,
         string email,
         string? displayName,
-        IEnumerable<string> roles);
+        IEnumerable<string> roles,
+        string securityStamp,
+        Guid sessionId);
 }
 

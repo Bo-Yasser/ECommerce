@@ -1,4 +1,5 @@
-﻿using ECommerce.UseCases.Common.Interfaces;
+﻿using ECommerce.Domain.Entities;
+using ECommerce.UseCases.Common.Interfaces;
 using System.Security.Cryptography;
 
 namespace ECommerce.Infrastructure.Identity;
@@ -7,7 +8,7 @@ public sealed class RefreshTokenGenerator : IRefreshTokenGenerator
 {
     public string GenerateRefreshToken()
     {
-        var randomNumber = new byte[32];
+        var randomNumber = new byte[RefreshToken.MaxTokenLength];
 
         using var rng = RandomNumberGenerator.Create();
 

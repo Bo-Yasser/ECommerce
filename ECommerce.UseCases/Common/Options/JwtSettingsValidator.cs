@@ -1,5 +1,6 @@
 ﻿using FluentValidation;
 using Microsoft.Extensions.Options;
+using System.Text;
 
 namespace ECommerce.UseCases.Common.Options;
 
@@ -7,9 +8,11 @@ public class JwtSettingsValidator : AbstractValidator<JwtSettings>, IValidateOpt
 {
     public JwtSettingsValidator()
     {
-        RuleFor(j => j.SecretKey)
-            .NotEmpty()
-            .WithMessage("SecretKey is required.");
+        RuleFor(settings => settings.SecretKey)
+            .Must(key =>
+                !string.IsNullOrWhiteSpace(key) &&
+                Encoding.UTF8.GetByteCount(key) >= 32)
+            .WithMessage("JWT SecretKey must contain at least 32 UTF-8 bytes.");
 
         RuleFor(j => j.Issuer)
             .NotEmpty()
@@ -20,12 +23,16 @@ public class JwtSettingsValidator : AbstractValidator<JwtSettings>, IValidateOpt
             .WithMessage("Audience is required.");
 
         RuleFor(j => j.AccessTokenExpirationMinutes)
-            .GreaterThanOrEqualTo(0)
-            .WithMessage("AccessTokenExpirationMinutes must be greater than or equal to 0.");
+            .GreaterThan(0)
+            .WithMessage("AccessTokenExpirationMinutes must be greater than 0.");
 
         RuleFor(j => j.RefreshTokenExpirationDays)
             .GreaterThan(0)
             .WithMessage("RefreshTokenExpirationDays must be greater than 0.");
+
+        RuleFor(settings => settings.MaxSessionsLimit)
+            .GreaterThan(0)
+            .WithMessage("MaxSessionsLimit must be greater than zero.");
     }
     public ValidateOptionsResult Validate(string? name, JwtSettings options)
     {

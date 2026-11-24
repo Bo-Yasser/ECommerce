@@ -27,8 +27,11 @@ public class SoftDeleteInterceptor(ICurrentUserService currentUserService) : Sav
     {
         if (dbContext is null) return;
 
+        dbContext.ChangeTracker.DetectChanges();
+
         var entries = dbContext.ChangeTracker.Entries<BaseEntity>()
             .Where(e => e.State == EntityState.Deleted);
+
         var userId = currentUserService.UserId;
 
         foreach (var entry in entries)

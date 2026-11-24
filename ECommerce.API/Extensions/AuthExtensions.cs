@@ -1,6 +1,9 @@
-﻿using ECommerce.UseCases.Common.Options;
+﻿using ECommerce.Domain.Constants;
+using ECommerce.UseCases.Common.Interfaces;
+using ECommerce.UseCases.Common.Options;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+using System.Security.Claims;
 using System.Text;
 
 namespace ECommerce.API.Extensions;
@@ -36,11 +39,52 @@ public static class AuthExtensions
             {
                 OnMessageReceived = context =>
                 {
-                    if (context.Request.Cookies.TryGetValue("X-Access-Token", out var token))
+                    var authorizationHeader = context.Request.Headers.Authorization.ToString();
+
+                    var hasBearerHeader = authorizationHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase);
+
+                    if (!hasBearerHeader &&
+                        context.Request.Cookies.TryGetValue("X-Access-Token", out var token) &&
+                        !string.IsNullOrWhiteSpace(token))
                     {
                         context.Token = token;
                     }
+
                     return Task.CompletedTask;
+                },
+
+                OnTokenValidated = async context =>
+                {
+                    var userIdValue = context.Principal?
+                        .FindFirstValue(ClaimTypes.NameIdentifier);
+
+                    var tokenSecurityStamp = context.Principal?
+                        .FindFirstValue(AuthClaimTypes.SecurityStamp);
+
+                    var sessionIdValue = context.Principal?
+                        .FindFirstValue(AuthClaimTypes.SessionId);
+
+                    if (!Guid.TryParse(userIdValue, out var userId)
+                        || string.IsNullOrWhiteSpace(tokenSecurityStamp)
+                        || !Guid.TryParse(sessionIdValue, out var sessionId)
+                        || sessionId == Guid.Empty)
+                    {
+                        context.Fail("Invalid access token.");
+                        return;
+                    }
+
+                    var sessionService = context.HttpContext
+                        .RequestServices
+                        .GetRequiredService<IUserSessionService>();
+
+                    var isCurrent = await sessionService.IsAccessTokenCurrentAsync(
+                        userId,
+                        tokenSecurityStamp,
+                        sessionId,
+                        context.HttpContext.RequestAborted);
+
+                    if (!isCurrent)
+                        context.Fail("The session is no longer valid.");
                 }
             };
         });

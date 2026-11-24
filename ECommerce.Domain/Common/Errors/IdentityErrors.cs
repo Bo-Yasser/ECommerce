@@ -22,6 +22,15 @@ public static class IdentityErrors
             "Identity.RoleNotFound",
             "The specified role does not exist.");
 
+    public static readonly Error CannotLockSuperAdmin =
+        Error.Forbidden(
+            "Identity.CannotLockSuperAdmin",
+            "A SuperAdmin account cannot be locked.");
+
+    public static readonly Error CannotModifySelf =
+        Error.Forbidden(
+            "Identity.CannotModifySelf",
+            "You cannot perform this action on your own account.");
     public static Error CreateFailed(string message) =>
         Error.Validation(
             "Identity.CreateFailed",

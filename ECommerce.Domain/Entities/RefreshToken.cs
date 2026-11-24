@@ -1,34 +1,85 @@
-﻿namespace ECommerce.Domain.Entities;
+﻿using ECommerce.Domain.Common;
+using ECommerce.Domain.Common.Errors;
+
+namespace ECommerce.Domain.Entities;
 
 public class RefreshToken : BaseEntity
 {
-    public string Token { get; private set; }
+    public const int MaxTokenHashLength = 64;
+    public const int MaxTokenLength = 32;
+    public string TokenHash { get; private set; }
     public DateTimeOffset ExpiresOn { get; private set; }
     public DateTimeOffset? RevokedOn { get; private set; }
 
     public Guid UserId { get; private set; }
 
+    public byte[] RowVersion { get; private set; } = [];
     public bool IsExpired => DateTimeOffset.UtcNow >= ExpiresOn;
 
     public bool IsActive => RevokedOn == null && !IsExpired && !IsDeleted;
 
+    public Guid SessionId { get; private set; }
     private RefreshToken() { }
 
-    private RefreshToken(string token, DateTimeOffset expiresOn, Guid userId)
+    private RefreshToken(
+        string tokenHash,
+        DateTimeOffset expiresOn,
+        Guid userId,
+        Guid sessionId)
     {
         Id = Guid.NewGuid();
-        Token = token;
+        TokenHash = tokenHash;
         ExpiresOn = expiresOn;
         UserId = userId;
+        SessionId = sessionId;
+
     }
 
-    public static RefreshToken Create(string token, DateTimeOffset expiresOn, Guid userId)
+    public static Result<RefreshToken> Create(
+        string tokenHash,
+        DateTimeOffset expiresOn,
+        Guid userId,
+        Guid sessionId)
     {
-        return new RefreshToken(token, expiresOn, userId);
+        var refreshToken = new RefreshToken();
+
+        var setTokenResult = refreshToken.SetToken(tokenHash);
+        if (setTokenResult.IsFailure)
+            return Result<RefreshToken>.Failure(setTokenResult.Error!);
+
+        var setuserIdAndSessionIdResult = refreshToken.SetUserIdAndSessionId(userId, sessionId);
+        if (setuserIdAndSessionIdResult.IsFailure)
+            return Result<RefreshToken>.Failure(setuserIdAndSessionIdResult.Error!);
+
+        refreshToken.ExpiresOn = expiresOn;
+
+        return Result<RefreshToken>.Success(refreshToken);
     }
+
 
     public void Revoke()
     {
         RevokedOn = DateTimeOffset.UtcNow;
+    }
+    private Result SetToken(string tokenHash)
+    {
+        if (string.IsNullOrWhiteSpace(tokenHash))
+            return Result.Failure(RefreshTokenErrors.InvalidRefreshToken);
+
+        TokenHash = tokenHash;
+        return Result.Success();
+    }
+    private Result SetUserIdAndSessionId(Guid userId, Guid sessionId)
+    {
+        if (userId == Guid.Empty)
+            return Result.Failure(RefreshTokenErrors.InvalidUserId);
+
+        if (sessionId == Guid.Empty)
+            return Result.Failure(RefreshTokenErrors.InvalidSessionId);
+
+        UserId = userId;
+        SessionId = sessionId;
+
+        return Result.Success();
     }
 }

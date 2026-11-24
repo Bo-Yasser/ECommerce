@@ -1,4 +1,5 @@
-﻿using ECommerce.UseCases.Common.Interfaces;
+﻿using ECommerce.Domain.Constants;
+using ECommerce.UseCases.Common.Interfaces;
 using Microsoft.AspNetCore.Http;
 using System.Security.Claims;
 
@@ -40,4 +41,15 @@ public class CurrentUserService(IHttpContextAccessor httpContextAccessor) : ICur
 
     public Guid? BuyerId => UserId ?? GuestId;
 
+    public Guid? SessionId
+    {
+        get
+        {
+            var value = httpContextAccessor.HttpContext?.User.FindFirstValue(AuthClaimTypes.SessionId);
+
+            return Guid.TryParse(value, out var id) && id != Guid.Empty
+                ? id
+                : null;
+        }
+    }
 }

@@ -1,4 +1,5 @@
-﻿using ECommerce.UseCases.Common.Interfaces;
+﻿using ECommerce.Domain.Constants;
+using ECommerce.UseCases.Common.Interfaces;
 using ECommerce.UseCases.Common.Models;
 using ECommerce.UseCases.Common.Options;
 using Microsoft.Extensions.Options;
@@ -13,7 +14,13 @@ public sealed class JwtTokenGenerator(IOptions<JwtSettings> settings) : IJwtToke
 {
     private readonly JwtSettings _settings = settings.Value;
 
-    public AccessTokenResult GenerateToken(Guid userId, string email, string? displayName, IEnumerable<string> roles)
+    public AccessTokenResult GenerateToken(
+        Guid userId,
+        string email,
+        string? displayName,
+        IEnumerable<string> roles,
+        string securityStamp,
+        Guid sessionId)
     {
         // Generate the expiration time for the token
         var expireAtUtc = DateTimeOffset.UtcNow.AddMinutes(_settings.AccessTokenExpirationMinutes);
@@ -22,7 +29,6 @@ public sealed class JwtTokenGenerator(IOptions<JwtSettings> settings) : IJwtToke
         {
             new Claim(JwtRegisteredClaimNames.Sub, userId.ToString()),
             new Claim(JwtRegisteredClaimNames.Email, email),
-            new Claim(JwtRegisteredClaimNames.Exp, expireAtUtc.ToString()),
             new Claim(ClaimTypes.Email, email),
             new Claim(ClaimTypes.NameIdentifier, userId.ToString())
         };
@@ -35,6 +41,12 @@ public sealed class JwtTokenGenerator(IOptions<JwtSettings> settings) : IJwtToke
 
         // Add Roles
         claims.AddRange(roles.Select(role => new Claim(ClaimTypes.Role, role)));
+
+        // Add Security Stamp
+        claims.Add(new Claim(AuthClaimTypes.SecurityStamp, securityStamp));
+
+        // Add Session Id
+        claims.Add(new Claim(AuthClaimTypes.SessionId, sessionId.ToString()));
 
         // Create the symmetric security key for signing the token
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_settings.SecretKey));

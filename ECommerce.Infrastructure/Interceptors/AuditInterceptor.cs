@@ -1,6 +1,8 @@
 ﻿using ECommerce.Domain.Entities;
+using ECommerce.Infrastructure.Identity;
 using ECommerce.UseCases.Common.Interfaces;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace ECommerce.Infrastructure.Interceptors
@@ -13,6 +15,8 @@ namespace ECommerce.Infrastructure.Interceptors
             CancellationToken cancellationToken = default)
         {
             ApplyAudit(eventData.Context);
+            ApplyApplicationUserTimestamps(eventData.Context);
+
             return base.SavingChangesAsync(eventData, result, cancellationToken);
         }
 
@@ -21,6 +25,8 @@ namespace ECommerce.Infrastructure.Interceptors
             InterceptionResult<int> result)
         {
             ApplyAudit(eventData.Context);
+            ApplyApplicationUserTimestamps(eventData.Context);
+
             return base.SavingChanges(eventData, result);
         }
 
@@ -41,8 +47,40 @@ namespace ECommerce.Infrastructure.Interceptors
                 }
                 if (entry.State == EntityState.Modified)
                 {
-                    entry.Property(e => e.UpdatedAt).CurrentValue = utcNow;
+                    entry.Property(user => user.CreatedAt).IsModified = false;
+                    entry.Property(e => e.CreatedById).IsModified = false;
+
+                    var updatedAt = entry.Property(user => user.UpdatedAt);
+                    updatedAt.CurrentValue = utcNow;
+                    updatedAt.IsModified = true;
+
                     entry.Property(e => e.UpdatedById).CurrentValue = userId;
+                }
+            }
+        }
+
+        private static void ApplyApplicationUserTimestamps(DbContext? dbContext)
+        {
+            if (dbContext is null)
+                return;
+
+            var entries = dbContext.ChangeTracker.Entries<ApplicationUser>();
+            var utcNow = DateTimeOffset.UtcNow;
+
+            foreach (EntityEntry<ApplicationUser> entry in entries)
+            {
+                if (entry.State == EntityState.Added)
+                {
+                    entry.Entity.CreatedAt = utcNow;
+                    entry.Entity.UpdatedAt = null;
+                }
+                else if (entry.State == EntityState.Modified)
+                {
+                    entry.Property(user => user.CreatedAt).IsModified = false;
+
+                    var updatedAt = entry.Property(user => user.UpdatedAt);
+                    updatedAt.CurrentValue = utcNow;
+                    updatedAt.IsModified = true;
                 }
             }
         }

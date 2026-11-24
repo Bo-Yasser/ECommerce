@@ -15,16 +15,21 @@ public sealed class RefreshTokenConfiguration : IEntityTypeConfiguration<Refresh
 
         builder.HasKey(r => r.Id);
 
-        builder.Property(r => r.Token)
+        builder.Property(r => r.TokenHash)
             .IsRequired()
-            .HasMaxLength(100);
+            .HasMaxLength(RefreshToken.MaxTokenHashLength);
 
-        builder.HasIndex(r => r.Token)
-            .IsUnique()
-            .HasFilter("[IsDeleted] = 0");
+        builder.Property(token => token.RowVersion)
+            .IsRowVersion();
 
         builder.HasOne<ApplicationUser>()
             .WithMany(u => u.RefreshTokens)
             .HasForeignKey(r => r.UserId);
+
+        builder.HasIndex(r => r.TokenHash)
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
+
+        builder.HasIndex(r => new { r.UserId, r.SessionId });
     }
 }

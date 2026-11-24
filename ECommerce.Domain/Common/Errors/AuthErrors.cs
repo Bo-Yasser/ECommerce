@@ -68,13 +68,13 @@ public static class AuthErrors
     public static readonly Error CompromisedSession =
         Error.UnAuthorized(
             "Auth.CompromisedSession",
-            "A potential security issue was detected. For your protection, all active sessions have been terminated. Please log in again.");
+            "Refresh token reuse was detected. This session has been terminated. Please sign in again.");
 
-    // Passwords & Recovery (Future-proofing)
-    public static readonly Error InvalidPasswordResetToken =
+    // Passwords & Recovery
+    public static readonly Error InvalidPasswordResetOtp =
         Error.Validation(
-            "Auth.InvalidPasswordResetToken",
-            "The password reset link is invalid or has expired.");
+            "Auth.InvalidPasswordResetOtp",
+            "The password reset OTP is invalid or has expired.");
 
     public static readonly Error SameAsOldPassword =
         Error.Conflict(

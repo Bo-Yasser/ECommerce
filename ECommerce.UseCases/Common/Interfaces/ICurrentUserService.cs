@@ -7,4 +7,5 @@ public interface ICurrentUserService
     bool IsAuthenticated { get; }
     Guid? BuyerId { get; }
     Guid? GuestId { get;  }
+    Guid? SessionId { get; }
 }

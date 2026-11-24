@@ -4,4 +4,6 @@ using MediatR;
 
 namespace ECommerce.UseCases.Features.Basket.Commands.RemoveBasketItem;
 
-public sealed record RemoveBasketItemCommand(Guid ProductId) : IRequest<Result<BasketResponse>>;
+public sealed record RemoveBasketItemCommand(
+    Guid ProductId,
+    string? Currency = null) : IRequest<Result<BasketResponse>>;

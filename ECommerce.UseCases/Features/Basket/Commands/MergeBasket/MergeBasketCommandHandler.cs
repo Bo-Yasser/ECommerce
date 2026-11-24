@@ -15,6 +15,7 @@ public sealed class MergeBasketCommandHandler(
     IBasketStore basketStore,
     IReadRepository<Product> productRepository,
     ICurrentUserService currentUserService,
+    IBasketResponseBuilder basketResponseBuilder,
     ILogger<MergeBasketCommandHandler> logger)
     : IRequestHandler<MergeBasketCommand, Result<MergeBasketResponse>>
 {
@@ -47,10 +48,10 @@ public sealed class MergeBasketCommandHandler(
             .Distinct()
             .ToList();
 
-        var quantities = productIds.ToDictionary(
+        var preMergeQuantities = productIds.ToDictionary(
                 id => id,
                 id => (
-                    AccountQuantity: accountBasket .GetItemQuantity(id),
+                    AccountQuantity: accountBasket.GetItemQuantity(id),
                     AnonymousQuantity: anonymousBasket.GetItemQuantity(id)
                     ));
 
@@ -63,7 +64,7 @@ public sealed class MergeBasketCommandHandler(
         var reconcileResult = await ReconcileMergedBasketAsync(
             accountBasket,
             productIds,
-            quantities,
+            preMergeQuantities,
             cancellationToken);
         if (reconcileResult.IsFailure)
             return Result<MergeBasketResponse>.Failure(reconcileResult.Error!);
@@ -90,8 +91,17 @@ public sealed class MergeBasketCommandHandler(
                 anonymousId.Value);
         }
 
+        var basketResponseResult = await basketResponseBuilder.BuildAsync(
+            accountBasket,
+            isGuest: false,
+            request.Currency,
+            cancellationToken);
+
+        if (basketResponseResult.IsFailure)
+            return Result<MergeBasketResponse>.Failure(basketResponseResult.Error!);
+
         return Result<MergeBasketResponse>.Success(new(
-            BasketResponse.From(accountBasket, isGuest:false),
+            basketResponseResult.Value,
             mergeAdjustmentsList));
     }
 
@@ -148,7 +158,9 @@ public sealed class MergeBasketCommandHandler(
                 continue;
             }
 
-            if (product.Stock.Quantity == 0)
+            var stockQuantity = product.Stock.Quantity;
+
+            if (stockQuantity == 0)
             {
                 mergeAdjustmentsList.Add(new(
                     item.ProductId,
@@ -160,7 +172,6 @@ public sealed class MergeBasketCommandHandler(
                 continue;
             }
 
-            var stockQuantity = product.Stock.Quantity;
 
             if (item.Quantity > stockQuantity)
             {

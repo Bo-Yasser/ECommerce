@@ -4,4 +4,4 @@ using MediatR;
 
 namespace ECommerce.UseCases.Features.Basket.Commands.ClearBasket;
 
-public sealed record ClearBasketCommand() : IRequest<Result<BasketResponse>>;
+public sealed record ClearBasketCommand(string? Currency = null) : IRequest<Result<BasketResponse>>;

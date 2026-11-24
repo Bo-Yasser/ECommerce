@@ -4,4 +4,7 @@ using MediatR;
 
 namespace ECommerce.UseCases.Features.Basket.Commands.AddBasketItem;
 
-public sealed record AddBasketItemCommand(Guid ProductId, int Quantity) : IRequest<Result<BasketResponse>>;
+public sealed record AddBasketItemCommand(
+    Guid ProductId,
+    int Quantity,
+    string? Currency = null) : IRequest<Result<BasketResponse>>;

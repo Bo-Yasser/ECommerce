@@ -12,7 +12,6 @@ public class Basket
     public IReadOnlyList<BasketItem> Items => _items.AsReadOnly();
 
     public int TotalItems => _items.Sum(item => item.Quantity);
-    public decimal SubTotal => _items.Sum(item => item.LineTotal);
 
     [JsonConstructor]
     private Basket(Guid buyerId, IReadOnlyList<BasketItem> items)
@@ -28,9 +27,7 @@ public class Basket
         if (buyerId == Guid.Empty)
             return Result<Basket>.Failure(BasketErrors.InvalidBuyerId);
 
-        var basket = new Basket(buyerId, items);
-
-        return Result<Basket>.Success(basket);
+        return Result<Basket>.Success(new Basket(buyerId, items));
     }
 
     public static Result<Basket> CreateEmpty(Guid buyerId)
@@ -38,16 +35,13 @@ public class Basket
         if (buyerId == Guid.Empty)
             return Result<Basket>.Failure(BasketErrors.InvalidBuyerId);
 
-        var basket = new Basket(buyerId, []);
-
-        return Result<Basket>.Success(basket);
+        return Result<Basket>.Success(new Basket(buyerId, []));
     }
 
     public Result AddItem(
         Guid productId,
         string productName,
         string pictureUrl,
-        decimal unitPrice,
         int quantity)
     {
         var existingItemResult = GetItem(productId);
@@ -55,10 +49,9 @@ public class Basket
         if (existingItemResult.IsSuccess)
         {
             var increaseQuantityResult = existingItemResult.Value.IncreaseQuantity(quantity);
+
             if (increaseQuantityResult.IsFailure)
-            {
                 return Result.Failure(increaseQuantityResult.Error!);
-            }
 
             return Result.Success();
         }
@@ -67,13 +60,10 @@ public class Basket
             productId: productId,
             productName: productName,
             pictureUrl: pictureUrl,
-            unitPrice: unitPrice,
             quantity: quantity);
 
         if (createResult.IsFailure)
-        {
             return Result.Failure(createResult.Error!);
-        }
 
         _items.Add(createResult.Value);
         return Result.Success();
@@ -112,7 +102,6 @@ public class Basket
                     item.ProductId,
                     item.ProductName,
                     item.PictureUrl,
-                    item.UnitPrice,
                     item.Quantity);
                 if (createItemResult.IsFailure)
                     return Result.Failure(createItemResult.Error!);

@@ -9,7 +9,8 @@ namespace ECommerce.UseCases.Features.Basket.Commands.RemoveBasketItem;
 
 public sealed class RemoveBasketItemCommandHandler(
     IBasketStore basketStore,
-    ICurrentUserService currentUserService)
+    ICurrentUserService currentUserService,
+    IBasketResponseBuilder basketResponseBuilder)
     : IRequestHandler<RemoveBasketItemCommand, Result<BasketResponse>>
 {
     public async Task<Result<BasketResponse>> Handle(RemoveBasketItemCommand request, CancellationToken cancellationToken)
@@ -28,6 +29,11 @@ public sealed class RemoveBasketItemCommandHandler(
             return Result<BasketResponse>.Failure(removeResult.Error!);
 
         await basketStore.SaveAsync(basket, cancellationToken);
-        return Result<BasketResponse>.Success(BasketResponse.From(basket, isGuest));
+
+        return await basketResponseBuilder.BuildAsync(
+            basket,
+            isGuest,
+            request.Currency,
+            cancellationToken);
     }
 }

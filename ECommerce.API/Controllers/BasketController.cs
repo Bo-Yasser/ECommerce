@@ -28,9 +28,14 @@ public class BasketController(ISender sender) : ApiControllerBase
     /// <response code="200">The basket was retrieved or created successfully.</response>
     [HttpGet]
     [ProducesResponseType(typeof(ApiResponse<BasketResponse>), StatusCodes.Status200OK)]
-    public async Task<ActionResult<ApiResponse<BasketResponse>>> Get(CancellationToken ct = default)
+    public async Task<ActionResult<ApiResponse<BasketResponse>>> Get(
+        [FromQuery] string? currency = null,
+        CancellationToken ct = default)
     {
-        var result = await sender.Send(new GetBasketQuery(), ct);
+        var result = await sender.Send(
+            new GetBasketQuery(currency),
+            ct);
+
         if (result.IsFailure)
             return Problem(result);
 
@@ -55,10 +60,14 @@ public class BasketController(ISender sender) : ApiControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ApiResponse<BasketResponse>>> AddItem(
         [FromBody] AddBasketItemRequest request,
+        [FromQuery] string? currency = null,
         CancellationToken ct = default)
     {
         var result = await sender.Send(
-            new AddBasketItemCommand(request.ProductId, request.Quantity),
+            new AddBasketItemCommand(
+                request.ProductId,
+                request.Quantity,
+                currency),
             ct);
 
         if (result.IsFailure)
@@ -89,10 +98,14 @@ public class BasketController(ISender sender) : ApiControllerBase
     public async Task<ActionResult<ApiResponse<BasketResponse>>> UpdateItemQuantity(
         Guid productId,
         [FromBody] UpdateBasketItemQuantityRequest request,
+        [FromQuery] string? currency = null,
         CancellationToken ct = default)
     {
         var result = await sender.Send(
-            new UpdateBasketItemQuantityCommand(productId, request.Quantity),
+            new UpdateBasketItemQuantityCommand(
+                productId,
+                request.Quantity,
+                currency),
             ct);
 
         if (result.IsFailure)
@@ -119,10 +132,13 @@ public class BasketController(ISender sender) : ApiControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ApiResponse<BasketResponse>>> RemoveItem(
         Guid productId,
+        [FromQuery] string? currency = null,
         CancellationToken ct = default)
     {
 
-        var result = await sender.Send(new RemoveBasketItemCommand(productId), ct);
+        var result = await sender.Send(
+            new RemoveBasketItemCommand(productId, currency),
+            ct);
 
         if (result.IsFailure)
             return Problem(result);
@@ -141,10 +157,14 @@ public class BasketController(ISender sender) : ApiControllerBase
     /// <response code="200">The basket was successfully cleared.</response>
     [HttpDelete]
     [ProducesResponseType(typeof(ApiResponse<BasketResponse>), StatusCodes.Status200OK)]
-    public async Task<ActionResult<ApiResponse<BasketResponse>>> Clear(CancellationToken ct = default)
+    public async Task<ActionResult<ApiResponse<BasketResponse>>> Clear(
+        [FromQuery] string? currency = null,
+        CancellationToken ct = default)
     {
 
-        var result = await sender.Send(new ClearBasketCommand(), ct);
+        var result = await sender.Send(
+            new ClearBasketCommand(currency),
+            ct);
 
         if (result.IsFailure)
             return Problem(result);
@@ -170,10 +190,14 @@ public class BasketController(ISender sender) : ApiControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<ApiResponse<MergeBasketResponse>>> Merge(CancellationToken ct = default)
+    public async Task<ActionResult<ApiResponse<MergeBasketResponse>>> Merge(
+        [FromQuery] string? currency = null,
+        CancellationToken ct = default)
     {
 
-        var result = await sender.Send(new MergeBasketCommand(), ct);
+        var result = await sender.Send(
+            new MergeBasketCommand(currency),
+            ct);
 
         if (result.IsFailure)
             return Problem(result);

@@ -12,7 +12,8 @@ namespace ECommerce.UseCases.Features.Basket.Commands.UpdateBasketItemQuantity;
 public sealed class UpdateBasketItemQuantityCommandHandler(
     IBasketStore basketStore,
     IReadRepository<Product> productRepository,
-    ICurrentUserService currentUserService)
+    ICurrentUserService currentUserService,
+    IBasketResponseBuilder basketResponseBuilder)
     : IRequestHandler<UpdateBasketItemQuantityCommand, Result<BasketResponse>>
 {
     public async Task<Result<BasketResponse>> Handle(UpdateBasketItemQuantityCommand request, CancellationToken cancellationToken)
@@ -43,6 +44,11 @@ public sealed class UpdateBasketItemQuantityCommandHandler(
             return Result<BasketResponse>.Failure(updateResult.Error!);
 
         await basketStore.SaveAsync(basket, cancellationToken);
-        return Result<BasketResponse>.Success(BasketResponse.From(basket, isGuest));
+
+        return await basketResponseBuilder.BuildAsync(
+            basket,
+            isGuest,
+            request.Currency,
+            cancellationToken);
     }
 }

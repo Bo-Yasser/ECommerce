@@ -1,4 +1,5 @@
 ﻿using ECommerce.Domain.Common;
+using ECommerce.Domain.Entities;
 using ECommerce.Domain.Repositories;
 using ECommerce.UseCases.Common.Interfaces;
 using ECommerce.UseCases.Features.Basket.Responses;
@@ -8,7 +9,8 @@ namespace ECommerce.UseCases.Features.Basket.Commands.ClearBasket;
 
 public sealed class ClearBasketCommandHandler(
     IBasketStore basketStore,
-    ICurrentUserService currentUserService)
+    ICurrentUserService currentUserService,
+    IBasketResponseBuilder basketResponseBuilder)
     : IRequestHandler<ClearBasketCommand, Result<BasketResponse>>
 {
     public async Task<Result<BasketResponse>> Handle(ClearBasketCommand request, CancellationToken cancellationToken)
@@ -19,14 +21,30 @@ public sealed class ClearBasketCommandHandler(
         if(buyerId is null)
         {
             var newGuestId = Guid.NewGuid();
-            var emptyBasket = Domain.Entities.Basket.CreateEmpty(newGuestId);
 
-            return Result<BasketResponse>.Success(BasketResponse.From(emptyBasket.Value, isGuest));
+            var emptyBasketResult = Domain.Entities.Basket.CreateEmpty(newGuestId);
+
+            if (emptyBasketResult.IsFailure)
+                return Result<BasketResponse>.Failure(emptyBasketResult.Error!);
+
+            return await basketResponseBuilder.BuildAsync(
+                emptyBasketResult.Value,
+                isGuest,
+                request.Currency,
+                cancellationToken);
         }
 
         await basketStore.DeleteAsync(buyerId.Value, cancellationToken);
 
-        var clearedBasket = Domain.Entities.Basket.CreateEmpty(buyerId.Value);
-        return Result<BasketResponse>.Success(BasketResponse.From(clearedBasket.Value, isGuest));
+        var clearedBasketResult = Domain.Entities.Basket.CreateEmpty(buyerId.Value);
+
+        if (clearedBasketResult.IsFailure)
+            return Result<BasketResponse>.Failure(clearedBasketResult.Error!);
+
+        return await basketResponseBuilder.BuildAsync(
+            clearedBasketResult.Value,
+            isGuest,
+            request.Currency,
+            cancellationToken);
     }
 }

@@ -8,7 +8,8 @@ namespace ECommerce.UseCases.Features.Basket.Queries.GetBasket;
 
 public sealed class GetBasketQueryHandler(
     IBasketStore basketStore,
-    ICurrentUserService currentUserService) : IRequestHandler<GetBasketQuery, Result<BasketResponse>>
+    ICurrentUserService currentUserService,
+    IBasketResponseBuilder basketResponseBuilder) : IRequestHandler<GetBasketQuery, Result<BasketResponse>>
 {
     public async Task<Result<BasketResponse>> Handle(GetBasketQuery request, CancellationToken cancellationToken)
     {
@@ -17,6 +18,10 @@ public sealed class GetBasketQueryHandler(
 
         var basket = await basketStore.GetOrCreateAsync(buyerId, cancellationToken);
 
-        return Result<BasketResponse>.Success(BasketResponse.From(basket, isGuest));
+        return await basketResponseBuilder.BuildAsync(
+            basket,
+            isGuest,
+            request.Currency,
+            cancellationToken);
     }
 }

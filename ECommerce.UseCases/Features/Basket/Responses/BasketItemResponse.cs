@@ -4,6 +4,8 @@ public sealed record BasketItemResponse(
     Guid ProductId,
     string ProductName,
     string PictureUrl,
-    decimal UnitPrice,
+    decimal? UnitPrice,
     int Quantity,
-    decimal LineTotal);
+    decimal? LineTotal,
+    int? AvailableStock,
+    bool IsAvailable);

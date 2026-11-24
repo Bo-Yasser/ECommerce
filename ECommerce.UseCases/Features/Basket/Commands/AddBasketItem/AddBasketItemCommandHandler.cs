@@ -12,7 +12,8 @@ namespace ECommerce.UseCases.Features.Basket.Commands.AddBasketItem;
 public sealed class AddBasketItemCommandHandler(
     IBasketStore basketStore,
     IReadRepository<Product> productRepository,
-    ICurrentUserService currentUserService)
+    ICurrentUserService currentUserService,
+    IBasketResponseBuilder basketResponseBuilder)
     : IRequestHandler<AddBasketItemCommand, Result<BasketResponse>>
 {
     public async Task<Result<BasketResponse>> Handle(AddBasketItemCommand request, CancellationToken cancellationToken)
@@ -38,14 +39,17 @@ public sealed class AddBasketItemCommandHandler(
         var addResult = basket.AddItem(
             productId: product.Id,
             productName: product.Name,
-            pictureUrl: product.PictureUrl,
-            unitPrice: product.Price,
+            pictureUrl: product.MainPictureUrl,
             quantity: request.Quantity);
 
         if (addResult.IsFailure)
             return Result<BasketResponse>.Failure(addResult.Error!);
 
         await basketStore.SaveAsync(basket, cancellationToken);
-        return Result<BasketResponse>.Success(BasketResponse.From(basket, isGuest));
+        return await basketResponseBuilder.BuildAsync(
+            basket,
+            isGuest,
+            request.Currency,
+            cancellationToken);
     }
 }

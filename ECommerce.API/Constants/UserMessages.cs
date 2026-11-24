@@ -10,6 +10,7 @@ public static class UserMessages
 
     // Address Messages
     public const string AddressesRetrievedSuccessfully = "User addresses retrieved successfully.";
+    public const string AddressRetrievedSuccessfully = "User address retrieved successfully.";
     public const string AddressAddedSuccessfully = "Address added successfully.";
     public const string AddressUpdatedSuccessfully = "Address updated successfully.";
     public const string AddressRemovedSuccessfully = "Address removed successfully.";

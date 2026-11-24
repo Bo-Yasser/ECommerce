@@ -15,7 +15,7 @@ public sealed class GetCurrentUserQueryHandler(
         if(currentUser.UserId is null)
             return Result<UserProfileResponse>.Failure(AuthErrors.InvalidCredentials);
 
-        var userResult = await identityService.GetUserByIdAsync(currentUser.UserId.Value, cancellationToken);
+        var userResult = await identityService.GetUserByIdAsync(currentUser.UserId.Value);
 
         if(userResult.IsFailure)
             return Result<UserProfileResponse>.Failure(userResult.Error!);

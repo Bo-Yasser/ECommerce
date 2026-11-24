@@ -153,4 +153,6 @@ public sealed class UserAddress : BaseEntity
         return Result.Success();
     }
     public void RemoveDefaultStatus() => IsDefault = false;
+    public void SetDefaultStatus() => IsDefault = true;
+
 }

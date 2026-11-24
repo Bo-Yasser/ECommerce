@@ -9,7 +9,7 @@ using MediatR;
 
 namespace ECommerce.UseCases.Features.Users.Queries.GetUserAddresses;
 
-public sealed class GetUserAddressesQueryHandler(
+public sealed class GetUserAddresseseQueryHandler(
     ICurrentUserService currentUser,
     IReadRepository<UserAddress> addressRepository) 
     : IRequestHandler<GetUserAddressesQuery, Result<IReadOnlyList<UserAddressResponse>>>
@@ -22,7 +22,7 @@ public sealed class GetUserAddressesQueryHandler(
             return Result<IReadOnlyList<UserAddressResponse>>.Failure(AuthErrors.InvalidCredentials);
 
         var addresses = await addressRepository.ListAsync(
-            new UserAddressesByIdToResponseSpecification(currentUser.UserId.Value),
+            new UserAddressesByUserIdToResponseSpecification(currentUser.UserId.Value),
             cancellationToken);
 
         return Result<IReadOnlyList<UserAddressResponse>>.Success(addresses);

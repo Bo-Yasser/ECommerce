@@ -6,13 +6,13 @@ using ECommerce.UseCases.Common.Interfaces;
 using ECommerce.UseCases.Features.Users.Responses;
 using ECommerce.UseCases.Features.Users.Specifications;
 using MediatR;
+using System.Net;
 
 namespace ECommerce.UseCases.Features.Users.Commands.AddUserAddress;
 
 public sealed class AddUserAddressCommandHandler(
     ICurrentUserService currentUser,
     IRepository<UserAddress> addressRepository,
-    IReadRepository<UserAddress> addressReadRepository,
     IUnitOfWork unitOfWork) : IRequestHandler<AddUserAddressCommand, Result<UserAddressResponse>>
 {
 
@@ -35,13 +35,24 @@ public sealed class AddUserAddressCommandHandler(
 
         if (createResult.IsFailure)
             return Result<UserAddressResponse>.Failure(createResult.Error!);
-
-        if(request.IsDefault)
-            await RevokeOldDefaultAddressAsync(currentUser.UserId.Value, cancellationToken);
-
         var address = createResult.Value;
-        addressRepository.Add(address);
-        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        await unitOfWork.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            if (request.IsDefault)
+                await RevokeOldDefaultAddressAsync(currentUser.UserId.Value, cancellationToken);
+
+
+            addressRepository.Add(address);
+            await unitOfWork.CommitTransactionAsync(cancellationToken);
+        }
+        catch
+        {
+            await unitOfWork.RollbackTransactionAsync(CancellationToken.None);
+            throw;
+        }
+
 
         return Result<UserAddressResponse>.Success(new UserAddressResponse(
             address.Id,
@@ -57,7 +68,7 @@ public sealed class AddUserAddressCommandHandler(
 
     private async Task RevokeOldDefaultAddressAsync(Guid userId, CancellationToken cancellationToken = default)
     {
-        var defaultAddresses = await addressReadRepository.ListAsync(
+        var defaultAddresses = await addressRepository.ListAsync(
             new DefaultUserAddressesByIdSpecification(userId),
             cancellationToken);
 
@@ -66,6 +77,9 @@ public sealed class AddUserAddressCommandHandler(
         foreach(var defaultAddress in defaultAddresses)
         {
             defaultAddress.RemoveDefaultStatus();
+            addressRepository.Update(defaultAddress);
         }
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
     }
 }

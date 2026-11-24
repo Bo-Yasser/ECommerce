@@ -23,6 +23,9 @@ public static class EmailExtensions
 
         services.AddTransient<IEmailService, EmailService>();
         services.AddSingleton<IPendingRegistrationStore, HybridPendingRegistrationStore>();
+
+        services.AddSingleton<IEmailOtpStore, HybridEmailOtpStore>();
+
         return services;
 
     }

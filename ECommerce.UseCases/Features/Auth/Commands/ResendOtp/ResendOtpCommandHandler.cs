@@ -4,7 +4,6 @@ using ECommerce.UseCases.Common.Interfaces;
 using ECommerce.UseCases.Common.Options;
 using MediatR;
 using Microsoft.Extensions.Options;
-using System.Security.Cryptography;
 
 namespace ECommerce.UseCases.Features.Auth.Commands.ResendOtp;
 
@@ -12,6 +11,8 @@ public sealed class ResendOtpCommandHandler(
     IPendingRegistrationStore pendingStore,
     IIdentityService identityService,
     IEmailService emailService,
+    IOtpGenerator otpGenerator,
+    IOtpProtector otpProtector,
     IOptions<EmailVerificationSettings> options) : IRequestHandler<ResendOtpCommand, Result>
 {
     private readonly EmailVerificationSettings _settings = options.Value;
@@ -22,7 +23,7 @@ public sealed class ResendOtpCommandHandler(
         var pendingUser = await pendingStore.GetAsync(email, cancellationToken);
         if (pendingUser is null)
         {
-            var isconfrimedUser = await identityService.IsEmailExists(email, cancellationToken);
+            var isconfrimedUser = await identityService.EmailExistsAsync(email);
             if (isconfrimedUser)
                 return Result.Failure(IdentityErrors.EmailAlreadyConfirmed);
 
@@ -47,19 +48,49 @@ public sealed class ResendOtpCommandHandler(
             });
         }
 
-        var newOtpCode = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
-        var subject = "E-Commerce Account Verification";
-        var body = $"Welcome {pendingUser.FirstName}! Your NEW Verification code is: {newOtpCode}. It expires in {_settings.ExpirationMinutes} minutes.";
+        var newOtpCode = otpGenerator.GenerateCode(_settings.CodeLength);
+
+        var otpHash = otpProtector.Protect(
+            "email-confirmation",
+            email,
+            newOtpCode);
+
 
         var updatedPayload = pendingUser with
         {
-            VerificationCode = newOtpCode,
-            LastOtpSendTime = DateTimeOffset.UtcNow,
+            VerificationCodeHash = otpHash,
+            LastOtpSendTime = DateTimeOffset.UtcNow
         };
 
         await pendingStore.SaveAsync(email, updatedPayload, cancellationToken);
 
-        await emailService.SendEmailAsync(email, subject, body, cancellationToken);
+        var subject = "E-Commerce Account Verification";
+        var body = $"Welcome {pendingUser.FirstName}! Your NEW Verification code is: {newOtpCode}. It expires in {_settings.ExpirationMinutes} minutes.";
+
+        try
+        {
+            await emailService.SendEmailAsync(
+                email,
+                subject,
+                body,
+                cancellationToken);
+        }
+        catch
+        {
+            try
+            {
+                await pendingStore.SaveAsync(
+                    email,
+                    pendingUser,
+                    CancellationToken.None);
+            }
+            catch
+            {
+            }
+
+            throw;
+        }
+        
         return Result.Success();
     }
 }

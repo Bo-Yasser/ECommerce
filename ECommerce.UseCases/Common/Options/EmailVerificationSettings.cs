@@ -7,4 +7,6 @@ public sealed class EmailVerificationSettings
     public int ExpirationMinutes { get; set; } = 15;
     public int MaxFailedAttempts { get; set; } = 5;
     public int MaxMinutesToSendOtp { get; set; } = 1;
+
+    public int LockMinutes { get; set; } = 15;
 }

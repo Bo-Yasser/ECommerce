@@ -8,6 +8,7 @@ namespace ECommerce.Infrastructure.Caching;
 
 public sealed class HybridPendingRegistrationStore(
     HybridCache cache,
+    IOtpProtector otpProtector,
     IOptions<EmailVerificationSettings> options) : IPendingRegistrationStore
 {
     private readonly EmailVerificationSettings _settings = options.Value;
@@ -25,7 +26,7 @@ public sealed class HybridPendingRegistrationStore(
         await cache.SetAsync(cacheKey, payload, entryOptions, cancellationToken: ct);
     }
 
-    public async Task<PendingRegistrationPayload?> ValidateAndConsumeAsync(string email, string code, CancellationToken ct = default)
+    public async Task<(PendingRegistrationPayload Payload, bool IsValid)?> ValidateAndConsumeAsync(string email, string code, CancellationToken ct = default)
     {
         var cacheKey = BuildCacheKey(email);
 
@@ -34,19 +35,25 @@ public sealed class HybridPendingRegistrationStore(
         // Check Existence / Expiration
         if (payload is null) return null;
 
+        var isValidCode = otpProtector.Verify(
+            "email-confirmation",
+            email,
+            code,
+            payload.VerificationCodeHash);
+
         // Validate Code
-        if (payload.VerificationCode != code)
+        if (!isValidCode)
         {
             var updatedPayload = payload with { FailedAttempts = payload.FailedAttempts + 1 };
             await SaveAsync(payload.Email, updatedPayload, ct);
 
-            return updatedPayload;
+            return (updatedPayload, false);
         }
 
         // The Consume-Once Guarantee
         await cache.RemoveAsync(cacheKey, ct);
 
-        return payload;
+        return (payload, true);
     }
 
     public async Task RemoveAsync(string email, CancellationToken ct = default)
@@ -64,5 +71,5 @@ public sealed class HybridPendingRegistrationStore(
         return payload;
     }
     private static string BuildCacheKey(string email)
-        => $"pending-registration:{email.ToLowerInvariant()}";
+        => $"email-confirmation:{email.ToLowerInvariant()}";
 }

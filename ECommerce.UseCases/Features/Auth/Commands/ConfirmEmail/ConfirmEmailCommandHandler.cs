@@ -18,10 +18,10 @@ public sealed class ConfirmEmailCommandHandler(
         var email = request.Email.Trim();
         var code = request.VerificationCode.Trim();
 
-        var payload = await pendingStore.ValidateAndConsumeAsync(email, code, cancellationToken);
-        if (payload is null)
+        var validateResult = await pendingStore.ValidateAndConsumeAsync(email, code, cancellationToken);
+        if (validateResult is null)
         {
-            if (await identityService.IsEmailExists(email, cancellationToken))
+            if (await identityService.EmailExistsAsync(email))
                 return Result.Failure(IdentityErrors.EmailAlreadyConfirmed);
 
             return Result.Failure(IdentityErrors.UserNotFound with
@@ -30,7 +30,10 @@ public sealed class ConfirmEmailCommandHandler(
             });
         }
 
-        if(payload.VerificationCode != code)
+        var payload = validateResult.Value.Payload;
+        var isValidCode = validateResult.Value.IsValid;
+
+        if (!isValidCode)
         {
             if (payload.FailedAttempts >= _settings.MaxFailedAttempts)
             {

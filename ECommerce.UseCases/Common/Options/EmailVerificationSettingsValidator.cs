@@ -21,6 +21,10 @@ public class EmailVerificationSettingsValidator : AbstractValidator<EmailVerific
 
         RuleFor(x => x.MaxMinutesToSendOtp)
             .GreaterThan(0);
+
+        RuleFor(x => x.LockMinutes)
+            .GreaterThan(0)
+            .WithMessage("Lockout duration must be greater than zero.");
     }
 
     public ValidateOptionsResult Validate(string? name, EmailVerificationSettings options)

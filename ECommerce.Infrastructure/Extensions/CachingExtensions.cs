@@ -36,6 +36,8 @@ public static class CachingExtensions
 
         services.AddScoped<IBasketStore, HybridBasketStore>();
 
+        services.AddMemoryCache();
+
         return services;
     }
 }

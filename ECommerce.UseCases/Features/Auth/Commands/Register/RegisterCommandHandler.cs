@@ -5,7 +5,6 @@ using ECommerce.UseCases.Common.Models;
 using ECommerce.UseCases.Common.Options;
 using MediatR;
 using Microsoft.Extensions.Options;
-using System.Security.Cryptography;
 
 namespace ECommerce.UseCases.Features.Auth.Commands.Register;
 
@@ -13,6 +12,8 @@ public sealed class RegisterCommandHandler(
     IIdentityService identityService,
     IPendingRegistrationStore pendingStore,
     IEmailService emailService,
+    IOtpGenerator otpGenerator,
+    IOtpProtector otpProtector,
     IOptions<EmailVerificationSettings> options) : IRequestHandler<RegisterCommand, Result>
 {
     private readonly EmailVerificationSettings _settings = options.Value;
@@ -22,22 +23,29 @@ public sealed class RegisterCommandHandler(
         var firstName = request.FirstName.Trim();
         var lastName = request.LastName.Trim();
 
-        if (await identityService.IsEmailExists(email, cancellationToken))
+        if (await identityService.EmailExistsAsync(email))
             return Result.Failure(IdentityErrors.EmailAlreadyConfirmed);
 
         var pendingPayload = await pendingStore.GetAsync(email, cancellationToken);
         if (pendingPayload is not null)
             return Result.Failure(AuthErrors.VerificationPending);
 
-        var otpCode = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
+
         var hashedPassword = identityService.HashPassword(request.Password);
+
+        var otpCode = otpGenerator.GenerateCode(_settings.CodeLength);
+
+        var otpHash = otpProtector.Protect(
+            "email-confirmation",
+            email,
+            otpCode);
 
         var payload = new PendingRegistrationPayload(
             firstName,
             lastName,
             email,
             hashedPassword,
-            otpCode,
+            otpHash,
             0,
             DateTimeOffset.UtcNow);
 
@@ -47,9 +55,29 @@ public sealed class RegisterCommandHandler(
         // Send Mail
         var subject = "E-Commerce Account Verification";
         var body = $"Welcome {firstName}! Your Verification code is: {otpCode}. It expires in {_settings.ExpirationMinutes} minutes.";
-        await emailService.SendEmailAsync(email, subject, body, cancellationToken);
-        
+        try
+        {
+            await emailService.SendEmailAsync(
+                email,
+                subject,
+                body,
+                cancellationToken);
+        }
+        catch
+        {
+            try
+            {
+                await pendingStore.RemoveAsync(
+                    email,
+                    CancellationToken.None);
+            }
+            catch
+            {
+            }
+
+            throw;
+        }
+
         return Result.Success();
-        
     }
 }

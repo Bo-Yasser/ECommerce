@@ -40,15 +40,18 @@ public sealed class EmailService(IOptions<MailSettings> options) : IEmailService
             // Dispatch the Message
             await smtp.SendAsync(email, ct);
         }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
-            // Note: In a production scenario, log the exception using ILogger before throwing.
-            throw new InvalidOperationException($"SMTP Dispatch Failed: {ex.Message}");
+            throw new InvalidOperationException("SMTP dispatch failed.", ex);
         }
         finally
         {
-            // Guaranteed Resource Cleanup
-            await smtp.DisconnectAsync(true, ct);
+            if (smtp.IsConnected)
+                await smtp.DisconnectAsync(true, CancellationToken.None);
         }
     }
 }

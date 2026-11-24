@@ -5,6 +5,6 @@ public sealed record PendingRegistrationPayload(
     string LastName,
     string Email,
     string PasswordHash,
-    string VerificationCode,
+    string VerificationCodeHash,
     int FailedAttempts,
     DateTimeOffset LastOtpSendTime);

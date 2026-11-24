@@ -1,16 +1,21 @@
 ﻿using ECommerce.Domain.Common;
 using ECommerce.Domain.Common.Errors;
 using ECommerce.Domain.Entities;
+using ECommerce.Domain.Entities.Pricing;
 using ECommerce.Domain.Repositories;
 using ECommerce.UseCases.Common.Exceptions;
+using ECommerce.UseCases.Common.Options;
+using ECommerce.UseCases.Common.Utilities;
 using ECommerce.UseCases.Features.DeliveryMethods.Specifications;
 using MediatR;
+using Microsoft.Extensions.Options;
 
 namespace ECommerce.UseCases.Features.DeliveryMethods.Commands.UpdateDeliveryMethod;
 
 public sealed class UpdateDeliveryMethodCommandHandler(
     IRepository<DeliveryMethod> repository,
-    IUnitOfWork unitOfWork) : IRequestHandler<UpdateDeliveryMethodCommand, Result>
+    IUnitOfWork unitOfWork,
+    IOptions<CurrencySettings> currencySettings) : IRequestHandler<UpdateDeliveryMethodCommand, Result>
 {
     public async Task<Result> Handle(UpdateDeliveryMethodCommand request, CancellationToken cancellationToken)
     {
@@ -30,16 +35,31 @@ public sealed class UpdateDeliveryMethodCommandHandler(
         if (nameExists)
             return Result.Failure(DeliveryMethodErrors.NameAlreadyExists);
 
+        IReadOnlyList<CurrencyPriceOverride>? overridesToApply = null;
+
+        if (request.PriceOverrides is not null)
+        {
+            var overridesResult = CurrencyPriceOverrideFactory.Create(
+                request.PriceOverrides,
+                currencySettings.Value);
+
+            if (overridesResult.IsFailure)
+                return Result.Failure(overridesResult.Error!);
+
+            overridesToApply = overridesResult.Value;
+        }
+
         await unitOfWork.BeginTransactionAsync(cancellationToken);
         try
         {
             var updateResult = deliveryMethod.Update(
                 name: request.Name,
-                price: request.Price,
+                basePrice: request.BasePriceUsd,
                 estimatedDeliveryTime: request.EstimatedDeliveryTime,
                 description: request.Description,
                 isAvailable: request.IsAvailable,
-                displayOrder: request.DisplayOrder);
+                displayOrder: request.DisplayOrder,
+                overridesToApply);
 
             if (updateResult.IsFailure)
             {

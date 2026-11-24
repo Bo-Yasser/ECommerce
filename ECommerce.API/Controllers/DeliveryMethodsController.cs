@@ -46,6 +46,7 @@ public class DeliveryMethodsController(ISender sender) : ApiControllerBase
     /// Retrieves a specific delivery method by its unique identifier.
     /// </summary>
     /// <param name="id">The unique identifier of the delivery method.</param>
+    /// <param name="currency">An optional currency to choose</param>
     /// <param name="ct">A cancellation token to observe while waiting for the task to complete.</param>
     /// <returns>An API response containing the delivery method details.</returns>
     /// <response code="200">The delivery method was found and retrieved successfully.</response>
@@ -58,9 +59,12 @@ public class DeliveryMethodsController(ISender sender) : ApiControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ApiResponse<DeliveryMethodResponse>>> GetById(
         Guid id,
+        [FromQuery] string? currency = null,
         CancellationToken ct = default)
     {
-        var result = await sender.Send(new GetDeliveryMethodByIdQuery(id), ct);
+        var result = await sender.Send(
+            new GetDeliveryMethodByIdQuery(id, currency),
+            ct);
 
         if (result.IsFailure)
             return Problem(result);

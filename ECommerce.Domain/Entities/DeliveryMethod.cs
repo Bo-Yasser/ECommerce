@@ -1,5 +1,6 @@
 ﻿using ECommerce.Domain.Common;
 using ECommerce.Domain.Common.Errors;
+using ECommerce.Domain.Entities.Pricing;
 
 namespace ECommerce.Domain.Entities;
 
@@ -11,7 +12,12 @@ public sealed class DeliveryMethod : BaseEntity
     private DeliveryMethod() { }
     public string Name { get; private set; } = null!;
     public string? Description { get; private set; }
-    public decimal Price { get; private set; }
+    public decimal BasePriceUsd { get; private set; }
+
+    private readonly List<CurrencyPriceOverride> _priceOverrides = [];
+    public IReadOnlyList<CurrencyPriceOverride> PriceOverrides
+        => _priceOverrides.AsReadOnly();
+
     public string EstimatedDeliveryTime { get; private set; } = null!;
     public bool IsAvailable { get; private set; }
     public int DisplayOrder { get; private set; }
@@ -20,11 +26,12 @@ public sealed class DeliveryMethod : BaseEntity
     public static Result<DeliveryMethod> Create(
         Guid id,
         string name,
-        decimal price,
+        decimal basePrice,
         string estimatedDeliveryTime,
         string? description = null,
         bool isAvailable = true,
-        int displayOrder = 0)
+        int displayOrder = 0,
+        IEnumerable<CurrencyPriceOverride>? priceOverrides = null)
     {
         if(id == Guid.Empty)
             return Result<DeliveryMethod>.Failure(DeliveryMethodErrors.InvalidId);
@@ -34,9 +41,13 @@ public sealed class DeliveryMethod : BaseEntity
         if(nameResult.IsFailure)
             return Result<DeliveryMethod>.Failure(nameResult.Error!);
 
-        var priceResult = deliveryMethod.SetPrice(price);
-        if (priceResult.IsFailure)
-            return Result<DeliveryMethod>.Failure(priceResult.Error!);
+        var basePriceResult = deliveryMethod.SetBasePrice(basePrice);
+        if (basePriceResult.IsFailure)
+            return Result<DeliveryMethod>.Failure(basePriceResult.Error!);
+
+        var priceOverridesResult = deliveryMethod.SetPriceOverrides(priceOverrides);
+        if (priceOverridesResult.IsFailure)
+            return Result<DeliveryMethod>.Failure(priceOverridesResult.Error!);
 
         var estimatedDeliveryTimeResult = deliveryMethod.SetEstimatedDeliveryTime(estimatedDeliveryTime);
         if (estimatedDeliveryTimeResult.IsFailure)
@@ -54,19 +65,24 @@ public sealed class DeliveryMethod : BaseEntity
 
     public Result Update(
         string name,
-        decimal price,
+        decimal basePrice,
         string estimatedDeliveryTime,
         string? description = null,
         bool isAvailable = true,
-        int displayOrder = 0)
+        int displayOrder = 0,
+        IEnumerable<CurrencyPriceOverride>? priceOverrides = null)
     {
         var nameResult = SetName(name);
         if (nameResult.IsFailure)
             return nameResult;
 
-        var priceResult = SetPrice(price);
-        if (priceResult.IsFailure)
-            return priceResult;
+        var basePriceResult = SetBasePrice(basePrice);
+        if (basePriceResult.IsFailure)
+            return basePriceResult;
+
+        var priceOverridesResult = SetPriceOverrides(priceOverrides);
+        if (priceOverridesResult.IsFailure)
+            return priceOverridesResult;
 
         var estimatedDeliveryTimeResult = SetEstimatedDeliveryTime(estimatedDeliveryTime);
         if (estimatedDeliveryTimeResult.IsFailure)
@@ -79,6 +95,74 @@ public sealed class DeliveryMethod : BaseEntity
         IsAvailable = isAvailable;
         DisplayOrder = displayOrder;
 
+        TouchRelatedData();
+
+        return Result.Success();
+    }
+
+    public decimal? GetExplicitPrice(string currencyCode)
+    {
+        var normalized = currencyCode.Trim().ToLowerInvariant();
+
+        return _priceOverrides
+            .FirstOrDefault(price =>
+                price.CurrencyCode == normalized)
+            ?.Amount;
+    }
+
+    private Result SetPriceOverrides(IEnumerable<CurrencyPriceOverride>? requestedPrices)
+    {
+        if (requestedPrices is null)
+            return Result.Success();
+
+        var requested = requestedPrices.ToList();
+
+        var duplicateCurrencyExists = requested
+            .GroupBy(price => price.CurrencyCode,
+                StringComparer.OrdinalIgnoreCase)
+            .Any(group => group.Count() > 1);
+
+        if (duplicateCurrencyExists)
+            return Result.Failure(PricingErrors.DuplicateCurrencyPrice);
+
+        foreach (var existing in _priceOverrides.ToList())
+        {
+            var replacement = requested.FirstOrDefault(price =>
+                price.CurrencyCode.Equals(
+                    existing.CurrencyCode,
+                    StringComparison.OrdinalIgnoreCase));
+
+            if (replacement is null)
+            {
+                _priceOverrides.Remove(existing);
+                continue;
+            }
+
+            var updateResult = existing.UpdateAmount(replacement.Amount);
+
+            if (updateResult.IsFailure)
+                return Result.Failure(updateResult.Error!);
+        }
+
+        foreach (var requestedPrice in requested)
+        {
+            var alreadyExists = _priceOverrides.Any(existing =>
+                existing.CurrencyCode.Equals(
+                    requestedPrice.CurrencyCode,
+                    StringComparison.OrdinalIgnoreCase));
+
+            if (!alreadyExists)
+                _priceOverrides.Add(requestedPrice);
+        }
+
+        return Result.Success();
+    }
+    private Result SetBasePrice(decimal price)
+    {
+        if (price < 0)
+            return Result.Failure(DeliveryMethodErrors.NegativePrice);
+
+        BasePriceUsd = price;
         return Result.Success();
     }
     private Result SetName(string name)
@@ -110,15 +194,6 @@ public sealed class DeliveryMethod : BaseEntity
         return Result.Success();
     }
 
-    private Result SetPrice(decimal price)
-    {
-        if (price < 0)
-            return Result.Failure(DeliveryMethodErrors.NegativePrice);
-
-        Price = price;
-        return Result.Success();
-    }
-
     private Result SetEstimatedDeliveryTime(string estimatedDeliveryTime)
     {
         var trimmed = estimatedDeliveryTime.Trim();
@@ -131,5 +206,7 @@ public sealed class DeliveryMethod : BaseEntity
         EstimatedDeliveryTime = trimmed;
         return Result.Success();
     }
+
+    private void TouchRelatedData() => UpdatedAt = DateTimeOffset.UtcNow;
 
 }

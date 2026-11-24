@@ -47,5 +47,5 @@ public static class DeliveryMethodErrors
         Error.Failure("DeliveryMethod.DeleteFailed", "Delivery method could not be deleted");
 
     public static readonly Error ConcurrencyConflict =
-        Error.Conflict("DeliveryMethod.Stock.ConcurrencyConflict", "Stock was updated by another process. Please refresh and try again.");
+        Error.Conflict("DeliveryMethod.ConcurrencyConflict", "Delivery Method was updated by another process. Please refresh and try again.");
 }

@@ -1,10 +1,12 @@
 ﻿using ECommerce.Domain.Entities;
+using ECommerce.UseCases.Common.Models;
+using ECommerce.UseCases.Common.Validation;
 using FluentValidation;
 
 namespace ECommerce.UseCases.Features.DeliveryMethods.Commands.UpdateDeliveryMethod;
 public sealed class UpdateDeliveryMethodCommandValidator : AbstractValidator<UpdateDeliveryMethodCommand>
 {
-    public UpdateDeliveryMethodCommandValidator()
+    public UpdateDeliveryMethodCommandValidator(IValidator<CurrencyPriceInput> currencyPriceInputValidator)
     {
         RuleFor(dm => dm.Id)
             .NotEmpty().WithMessage("Delivery method Id is required.");
@@ -14,7 +16,7 @@ public sealed class UpdateDeliveryMethodCommandValidator : AbstractValidator<Upd
             .MaximumLength(DeliveryMethod.MaxNameLength)
             .WithMessage($"Delivery method name must not exceed {DeliveryMethod.MaxNameLength} characters.");
 
-        RuleFor(dm => dm.Price)
+        RuleFor(dm => dm.BasePriceUsd)
             .GreaterThanOrEqualTo(0).WithMessage("Price must be greater than or equal to 0.");
 
         RuleFor(dm => dm.EstimatedDeliveryTime)
@@ -32,5 +34,16 @@ public sealed class UpdateDeliveryMethodCommandValidator : AbstractValidator<Upd
 
         RuleFor(x => x.RowVersion)
             .NotEmpty().WithMessage("Row Version is required and cannot be empty.");
+
+        RuleFor(x => x.PriceOverrides)
+            .Must(CurrencyPriceOverridesValidation.ContainsNoNullItems)
+            .WithMessage("Price overrides cannot contain null items.");
+
+        RuleFor(x => x.PriceOverrides)
+            .Must(CurrencyPriceOverridesValidation.HasUniqueCurrencyCodes)
+            .WithMessage("Each currency can have only one price override.");
+
+        RuleForEach(x => x.PriceOverrides)
+            .SetValidator(currencyPriceInputValidator);
     }
 }

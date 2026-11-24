@@ -1,11 +1,13 @@
 ﻿using ECommerce.Domain.Entities;
+using ECommerce.UseCases.Common.Models;
+using ECommerce.UseCases.Common.Validation;
 using FluentValidation;
 
 namespace ECommerce.UseCases.Features.DeliveryMethods.Commands.CreateDeliveryMethod;
 
 public sealed class CreateDeliveryMethodCommandValidator : AbstractValidator<CreateDeliveryMethodCommand>
 {
-    public CreateDeliveryMethodCommandValidator()
+    public CreateDeliveryMethodCommandValidator(IValidator<CurrencyPriceInput> currencyPriceInputValidator)
     {
         RuleFor(dm => dm.Name)
             .NotEmpty().WithMessage("Delivery method name is required.")
@@ -27,5 +29,16 @@ public sealed class CreateDeliveryMethodCommandValidator : AbstractValidator<Cre
 
         RuleFor(dm => dm.DisplayOrder)
             .GreaterThanOrEqualTo(0).WithMessage("Display order must be a non-negative integer.");
+
+        RuleFor(x => x.PriceOverrides)
+            .Must(CurrencyPriceOverridesValidation.ContainsNoNullItems)
+            .WithMessage("Price overrides cannot contain null items.");
+
+        RuleFor(x => x.PriceOverrides)
+            .Must(CurrencyPriceOverridesValidation.HasUniqueCurrencyCodes)
+            .WithMessage("Each currency can have only one price override.");
+
+        RuleForEach(x => x.PriceOverrides)
+            .SetValidator(currencyPriceInputValidator);
     }
 }

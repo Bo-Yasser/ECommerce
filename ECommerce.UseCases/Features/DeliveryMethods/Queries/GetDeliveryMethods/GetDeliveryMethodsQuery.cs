@@ -6,5 +6,6 @@ namespace ECommerce.UseCases.Features.DeliveryMethods.Queries.GetDeliveryMethods
 
 public sealed record GetDeliveryMethodsQuery(
     bool AvailableOnly,
-    string? Search) 
+    string? Search,
+    string? Currency = null)
     : IRequest<Result<IReadOnlyList<DeliveryMethodResponse>>>;

@@ -4,22 +4,21 @@ using ECommerce.UseCases.Specifications;
 
 namespace ECommerce.UseCases.Features.DeliveryMethods.Specifications;
 
-public sealed class DeliveryMethodByIdToResponseSpecification : Specification<DeliveryMethod, DeliveryMethodResponse>
+public sealed class DeliveryMethodByIdToResponseSpecification
+    : Specification<DeliveryMethod, DeliveryMethodResponse>
 {
-    public DeliveryMethodByIdToResponseSpecification(Guid id)
+    public DeliveryMethodByIdToResponseSpecification(
+        Guid id,
+        string currency = "usd",
+        string baseCurrency = "usd",
+        decimal exchangeRate = 1m)
     {
         Query
-            .Where(dm => dm.Id == id)
-            .Select(dm => new DeliveryMethodResponse
-            (
-                dm.Id,
-                dm.Name,
-                dm.Description,
-                dm.Price,
-                dm.EstimatedDeliveryTime,
-                dm.IsAvailable,
-                dm.DisplayOrder,
-                dm.RowVersion
-            ));
+            .Where(method => method.Id == id)
+            .Select(
+                DeliveryMethodPricingExpressions.ToResponse(
+                    currency,
+                    baseCurrency,
+                    exchangeRate));
     }
 }

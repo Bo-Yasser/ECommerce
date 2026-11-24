@@ -4,4 +4,7 @@ using MediatR;
 
 namespace ECommerce.UseCases.Features.DeliveryMethods.Queries.GetDeliveryMethodById;
 
-public sealed record GetDeliveryMethodByIdQuery(Guid Id) : IRequest<Result<DeliveryMethodResponse>>;
+public sealed record GetDeliveryMethodByIdQuery(
+    Guid Id,
+    string? Currency = null)
+    : IRequest<Result<DeliveryMethodResponse>>;

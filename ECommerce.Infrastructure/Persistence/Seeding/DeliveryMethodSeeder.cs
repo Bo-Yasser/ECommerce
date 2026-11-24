@@ -17,7 +17,7 @@ public sealed class DeliveryMethodSeeder(StoreDbContext dbContext) : IDataSeeder
             DeliveryMethod.Create(
                 id: Guid.Parse("11111111-1111-1111-1111-111111111111"),
                 name: "Standard Delivery",
-                price: 5.00m,
+                basePrice: 5.00m,
                 estimatedDeliveryTime:"3-5 business days",
                 description: "Affordable ground shipping",
                 displayOrder: 1).Value,
@@ -25,7 +25,7 @@ public sealed class DeliveryMethodSeeder(StoreDbContext dbContext) : IDataSeeder
             DeliveryMethod.Create(
                 id: Guid.Parse("22222222-2222-2222-2222-222222222222"),
                 name: "Express Delivery",
-                price: 15.00m,
+                basePrice: 15.00m,
                 estimatedDeliveryTime:"1-2 business days",
                 description: "Fast priority shipping",
                 displayOrder: 2).Value,
@@ -33,7 +33,7 @@ public sealed class DeliveryMethodSeeder(StoreDbContext dbContext) : IDataSeeder
             DeliveryMethod.Create(
                 id: Guid.Parse("33333333-3333-3333-3333-333333333333"),
                 name: "Same Day Delivery",
-                price: 30.00m,
+                basePrice: 30.00m,
                 estimatedDeliveryTime:"Same day",
                 description: "Order before noon for same-day delivery",
                 displayOrder: 3).Value,

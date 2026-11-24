@@ -2,14 +2,18 @@
 using ECommerce.Domain.Common.Errors;
 using ECommerce.Domain.Entities;
 using ECommerce.Domain.Repositories;
+using ECommerce.UseCases.Common.Options;
+using ECommerce.UseCases.Common.Utilities;
 using ECommerce.UseCases.Features.DeliveryMethods.Specifications;
 using MediatR;
+using Microsoft.Extensions.Options;
 
 namespace ECommerce.UseCases.Features.DeliveryMethods.Commands.CreateDeliveryMethod;
 
 public sealed class CreateDeliveryMethodCommandHandler(
     IRepository<DeliveryMethod> repository,
-    IUnitOfWork unitOfWork)
+    IUnitOfWork unitOfWork,
+    IOptions<CurrencySettings> currencySettings)
     : IRequestHandler<CreateDeliveryMethodCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(CreateDeliveryMethodCommand request, CancellationToken cancellationToken)
@@ -22,6 +26,13 @@ public sealed class CreateDeliveryMethodCommandHandler(
 
         var id = Guid.NewGuid();
 
+        var overridesResult = CurrencyPriceOverrideFactory.Create(
+            request.PriceOverrides,
+            currencySettings.Value);
+
+        if (overridesResult.IsFailure)
+            return Result<Guid>.Failure(overridesResult.Error!);
+
         var createResult = DeliveryMethod.Create(
             id,
             request.Name,
@@ -29,7 +40,8 @@ public sealed class CreateDeliveryMethodCommandHandler(
             request.EstimatedDeliveryTime,
             request.Description,
             request.IsAvailable,
-            request.DisplayOrder);
+            request.DisplayOrder,
+            overridesResult.Value);
 
         if (createResult.IsFailure)
             return Result<Guid>.Failure(createResult.Error!);

@@ -1,11 +1,13 @@
 ﻿using ECommerce.Domain.Entities;
+using ECommerce.UseCases.Common.Models;
+using ECommerce.UseCases.Common.Validation;
 using FluentValidation;
 
 namespace ECommerce.UseCases.Features.Products.Commands.UpdateProduct;
 
 public sealed class UpdateProductCommandValidator : AbstractValidator<UpdateProductCommand>
 {
-    public UpdateProductCommandValidator()
+    public UpdateProductCommandValidator(IValidator<CurrencyPriceInput> currencyPriceInputValidator)
     {
         RuleFor(x => x.Id)
             .NotEmpty().WithMessage("Product Id is required");
@@ -18,12 +20,8 @@ public sealed class UpdateProductCommandValidator : AbstractValidator<UpdateProd
             .NotEmpty().WithMessage("Product description is required.")
             .MaximumLength(Product.MaxDescriptionLength).WithMessage($"Product description must not exceed {Product.MaxDescriptionLength} characters.");
 
-        RuleFor(x => x.Price)
+        RuleFor(x => x.BasePriceUsd)
             .GreaterThanOrEqualTo(0).WithMessage("Price must be greater than or equal to 0.");
-
-        RuleFor(x => x.PictureUrl)
-            .NotEmpty().WithMessage("Picture URL is required.")
-            .MaximumLength(Product.MaxPictureUrlLength).WithMessage($"Picture URL must not exceed {Product.MaxPictureUrlLength} characters.");
 
         RuleFor(x => x.ProductTypeId)
             .NotEmpty().WithMessage("Product type is required.");
@@ -38,5 +36,16 @@ public sealed class UpdateProductCommandValidator : AbstractValidator<UpdateProd
 
         RuleFor(x => x.RowVersion)
             .NotEmpty().WithMessage("Row Version is required and cannot be empty.");
+
+        RuleFor(x => x.PriceOverrides)
+            .Must(CurrencyPriceOverridesValidation.ContainsNoNullItems)
+            .WithMessage("Price overrides cannot contain null items.");
+
+        RuleFor(x => x.PriceOverrides)
+            .Must(CurrencyPriceOverridesValidation.HasUniqueCurrencyCodes)
+            .WithMessage("Each currency can have only one price override.");
+
+        RuleForEach(x => x.PriceOverrides)
+            .SetValidator(currencyPriceInputValidator);
     }
 }

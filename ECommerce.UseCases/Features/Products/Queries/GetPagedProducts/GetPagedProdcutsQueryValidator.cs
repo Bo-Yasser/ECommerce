@@ -20,6 +20,15 @@ public sealed class GetPagedProdcutsQueryValidator : AbstractValidator<GetPagedP
             .IsInEnum()
             .WithErrorCode("Products.SortBy.Invalid")
             .WithMessage("Invalid Product sort field.");
+
+        RuleFor(query => query.Currency)
+            .Must(currency =>
+                currency is null ||
+                (!string.IsNullOrWhiteSpace(currency) &&
+                 currency.Trim().Length == 3 &&
+                 currency.Trim().All(char.IsAsciiLetter)))
+            .WithErrorCode("Products.Currency.Invalid")
+            .WithMessage("Currency must be a valid three-letter currency code.");
     }
 
 }

@@ -5,7 +5,6 @@ public sealed record UpdateProductRequest(
     string Name,
     string Description,
     decimal Price,
-    string PictureUrl,
     Guid ProductTypeId,
     Guid ProductBrandId,
     byte[] RowVersion);

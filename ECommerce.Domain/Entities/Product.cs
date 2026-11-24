@@ -1,5 +1,6 @@
 ﻿using ECommerce.Domain.Common;
 using ECommerce.Domain.Common.Errors;
+using ECommerce.Domain.Entities.Pricing;
 using ECommerce.Domain.Entities.StockAggregate;
 using System.Text.RegularExpressions;
 
@@ -10,8 +11,13 @@ public sealed class Product : BaseEntity
     public string Name { get; private set; } = null!;
     public string Description { get; private set; } = null!;
     public string Sku { get; private set; } = null!;
-    public string PictureUrl { get; private set; } = null!;
-    public decimal Price { get; private set; }
+    public string MainPictureUrl { get; private set; } = null!;
+    public string MainPictureStorageKey { get; private set; } = null!;
+    public decimal BasePriceUsd { get; private set; }
+
+    private readonly List<CurrencyPriceOverride> _priceOverrides = [];
+    public IReadOnlyList<CurrencyPriceOverride> PriceOverrides
+        => _priceOverrides.AsReadOnly();
     public byte[] RowVersion { get; private set; } = [];
 
     // ProductBrand One Brand include Many Products 1:M
@@ -23,11 +29,16 @@ public sealed class Product : BaseEntity
     public ProductType ProductType { get; private set; } = null!;
     public Stock Stock { get; private set; } = null!;
 
+    private readonly List<ProductImage> _images = [];
+    public IReadOnlyList<ProductImage> Images => _images.AsReadOnly();
+
 
     public const int MaxNameLength = 200;
     public const int MaxDescriptionLength = 1000;
-    public const int MaxPictureUrlLength = 500;
     public const int MaxSkuLength = 50;
+    public const int MaxMainPictureUrlLength = 500;
+    public const int MaxMainPictureStorageKeyLength = 255;
+    public const int MaxGalleryImages = 10;
     private Product() { } // important for EF Core
 
     public static Result<Product> Create(
@@ -35,10 +46,12 @@ public sealed class Product : BaseEntity
         string sku,
         string name,
         string description,
-        string pictureUrl,
-        decimal price,
+        string mainPictureUrl,
+        string mainPictureStorageKey,
+        decimal basePrice,
         Guid productBrandId,
-        Guid productTypeId)
+        Guid productTypeId,
+        IEnumerable<CurrencyPriceOverride>? priceOverrides = null)
     {
         if (id == Guid.Empty)
             return Result<Product>.Failure(ProductErrors.InvalidId);
@@ -56,13 +69,17 @@ public sealed class Product : BaseEntity
         if (descriptionResult.IsFailure)
             return Result<Product>.Failure(descriptionResult.Error!);
 
-        var pictureUrlResult = product.SetPictureUrl(pictureUrl);
+        var pictureUrlResult = product.SetMainPicture(mainPictureUrl, mainPictureStorageKey);
         if (pictureUrlResult.IsFailure)
             return Result<Product>.Failure(pictureUrlResult.Error!);
 
-        var priceResult = product.SetPrice(price);
-        if (priceResult.IsFailure)
-            return Result<Product>.Failure(priceResult.Error!);
+        var basePriceResult = product.SetBasePrice(basePrice);
+        if (basePriceResult.IsFailure)
+            return Result<Product>.Failure(basePriceResult.Error!);
+
+        var priceOverridesResult = product.SetPriceOverrides(priceOverrides);
+        if (priceOverridesResult.IsFailure)
+            return Result<Product>.Failure(priceOverridesResult.Error!);
 
         var brandResult = product.SetBrand(productBrandId);
         if (brandResult.IsFailure)
@@ -72,6 +89,7 @@ public sealed class Product : BaseEntity
         if (typeResult.IsFailure)
             return Result<Product>.Failure(typeResult.Error!);
 
+
         return Result<Product>.Success(product);
 
     }
@@ -79,12 +97,11 @@ public sealed class Product : BaseEntity
         string sku,
         string name,
         string description,
-        string pictureUrl,
-        decimal price,
+        decimal basePrice,
         Guid productBrandId,
-        Guid productTypeId)
+        Guid productTypeId,
+        IEnumerable<CurrencyPriceOverride>? priceOverrides = null)
     {
-
         var nameResult = SetName(name);
         if (nameResult.IsFailure)
             return nameResult;
@@ -97,13 +114,13 @@ public sealed class Product : BaseEntity
         if (skuResult.IsFailure)
             return skuResult;
 
-        var pictureUrlResult = SetPictureUrl(pictureUrl);
-        if (pictureUrlResult.IsFailure)
-            return pictureUrlResult;
+        var basePriceResult = SetBasePrice(basePrice);
+        if (basePriceResult.IsFailure)
+            return basePriceResult;
 
-        var priceResult = SetPrice(price);
-        if (priceResult.IsFailure)
-            return priceResult;
+        var priceOverridesResult = SetPriceOverrides(priceOverrides);
+        if (priceOverridesResult.IsFailure)
+            return priceOverridesResult;
 
         var brandResult = SetBrand(productBrandId);
         if (brandResult.IsFailure)
@@ -113,49 +130,195 @@ public sealed class Product : BaseEntity
         if (typeResult.IsFailure)
             return typeResult;
 
+        TouchRelatedData();
+
         return Result.Success();
-
-    } 
-
-    private Result SetName( string name )
+    }
+    public decimal? GetExplicitPrice(string currencyCode)
     {
-        if (string.IsNullOrWhiteSpace(name)) return Result.Failure(ProductErrors.NameRequired);
-        if (name.Length > MaxNameLength) return Result.Failure(ProductErrors.NameLengthExceeded);
+        var normalized = currencyCode.Trim().ToLowerInvariant();
+
+        return _priceOverrides
+            .FirstOrDefault(price => price.CurrencyCode == normalized)?.Amount;
+    }
+
+    public Result<ProductImage> AddImage(
+        Guid imageId,
+        string url, 
+        string storageKey, 
+        int displayOrder)
+    {
+        if (_images.Count >= MaxGalleryImages)
+            return Result<ProductImage>.Failure(ProductErrors.ImageLimitReached);
+
+        var imageResult = ProductImage.Create(imageId, url, storageKey, displayOrder);
+        if (imageResult.IsFailure)
+            return imageResult;
+
+        var image = imageResult.Value;
+
+        if (_images.Any(existing =>
+            existing.StorageKey == image.StorageKey ||
+            existing.Url == image.Url))
+        {
+            return Result<ProductImage>.Failure(ProductErrors.ImageAlreadyExists);
+        }
+
+        if (_images.Any(i => i.DisplayOrder == displayOrder))
+            return Result<ProductImage>.Failure(ProductErrors.ImageDisplayOrderAlreadyUsed);
+
+        image.SetProductId(Id);
+        _images.Add(image);
+
+        TouchRelatedData();
+
+        return Result<ProductImage>.Success(image);
+
+    }
+
+    public Result RemoveImage(Guid imageId)
+    {
+        var image = _images.FirstOrDefault(i => i.Id == imageId);
+        if (image is null)
+            return Result.Failure(ProductErrors.ImageNotFound);
+
+        _images.Remove(image);
+        TouchRelatedData();
+
+        return Result.Success();
+    }
+
+    public Result ReplaceMainPicture(
+        string mainPictureUrl,
+        string mainPictureStorageKey)
+    {
+        var pictureResult = SetMainPicture(
+            mainPictureUrl,
+            mainPictureStorageKey);
+
+        if (pictureResult.IsFailure)
+            return pictureResult;
+
+        return Result.Success();
+    }
+
+    private Result SetPriceOverrides(IEnumerable<CurrencyPriceOverride>? requestedPrices)
+    {
+        if (requestedPrices is null)
+            return Result.Success();
+
+        var requested = requestedPrices.ToList();
+
+        var duplicateCurrencyExists = requested
+            .GroupBy(price => price.CurrencyCode,
+                StringComparer.OrdinalIgnoreCase)
+            .Any(group => group.Count() > 1);
+
+        if (duplicateCurrencyExists)
+            return Result.Failure(PricingErrors.DuplicateCurrencyPrice);
+
+        foreach (var existing in _priceOverrides.ToList())
+        {
+            var replacement = requested.FirstOrDefault(price =>
+                price.CurrencyCode.Equals(
+                    existing.CurrencyCode,
+                    StringComparison.OrdinalIgnoreCase));
+
+            if (replacement is null)
+            {
+                _priceOverrides.Remove(existing);
+                continue;
+            }
+
+            var updateResult = existing.UpdateAmount(replacement.Amount);
+
+            if (updateResult.IsFailure)
+                return Result.Failure(updateResult.Error!);
+        }
+
+        foreach (var requestedPrice in requested)
+        {
+            var alreadyExists = _priceOverrides.Any(existing =>
+                existing.CurrencyCode.Equals(
+                    requestedPrice.CurrencyCode,
+                    StringComparison.OrdinalIgnoreCase));
+
+            if (!alreadyExists)
+                _priceOverrides.Add(requestedPrice);
+        }
+
+        return Result.Success();
+    }
+    private Result SetBasePrice(decimal price)
+    {
+        if (price < 0) 
+            return Result.Failure(ProductErrors.NegativePrice);
+
+        BasePriceUsd = price;
+        return Result.Success();
+    }
+    private Result SetName(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) 
+            return Result.Failure(ProductErrors.NameRequired);
+
+        if (name.Length > MaxNameLength) 
+            return Result.Failure(ProductErrors.NameLengthExceeded);
 
         Name = name.Trim();
         return Result.Success();
     }
     private Result SetDescription(string description)
     {
-        if (string.IsNullOrWhiteSpace(description)) return Result.Failure(ProductErrors.DescriptionRequired);
-        if (description.Length > MaxDescriptionLength) return Result.Failure(ProductErrors.DescriptionLengthExceeded);
+        if (string.IsNullOrWhiteSpace(description)) 
+            return Result.Failure(ProductErrors.DescriptionRequired);
+
+        if (description.Length > MaxDescriptionLength) 
+            return Result.Failure(ProductErrors.DescriptionLengthExceeded);
         
         Description = description.Trim();
         return Result.Success();
     }
-    private Result SetPictureUrl(string pictureUrl)
+    private Result SetMainPicture(string pictureUrl, string storageKey)
     {
-        if (string.IsNullOrWhiteSpace(pictureUrl)) return Result.Failure(ProductErrors.PictureUrlRequired);
-        if (pictureUrl.Length > MaxPictureUrlLength) return Result.Failure(ProductErrors.PictureUrlLengthExceeded);
+        if (string.IsNullOrWhiteSpace(pictureUrl)) 
+            return Result.Failure(ProductErrors.PictureUrlRequired);
 
-        PictureUrl = pictureUrl.Trim();
-        return Result.Success();
-    }
-    private Result SetPrice(decimal price)
-    {
-        if (price < 0) return Result.Failure(ProductErrors.NegativePrice);
-        Price = price;
+        if (string.IsNullOrWhiteSpace(storageKey))
+            return Result.Failure(ProductErrors.ImageStorageKeyRequired);
+
+        var trimmedPictureUrl = pictureUrl.Trim();
+        var trimmedStorageKey = storageKey.Trim();
+
+
+        if (trimmedPictureUrl.Length > MaxMainPictureUrlLength) 
+            return Result.Failure(ProductErrors.PictureUrlLengthExceeded);
+
+        if (trimmedStorageKey.Length > MaxMainPictureStorageKeyLength)
+            return Result.Failure(ProductErrors.ImageStorageKeyLengthExceeded);
+
+        if (!Uri.TryCreate(trimmedPictureUrl, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        {
+            return Result.Failure(ProductErrors.ImageUrlInvalid);
+        }
+
+        MainPictureUrl = trimmedPictureUrl;
+        MainPictureStorageKey = trimmedStorageKey;
         return Result.Success();
     }
     private Result SetBrand(Guid productBrandId)
     {
-        if (productBrandId == Guid.Empty) return Result.Failure(ProductErrors.ProductBrandRequired);
+        if (productBrandId == Guid.Empty) 
+            return Result.Failure(ProductErrors.ProductBrandRequired);
+
         ProductBrandId = productBrandId;
         return Result.Success();
     }
     private Result SetType(Guid productTypeId)
     {
-        if (productTypeId == Guid.Empty) return Result.Failure(ProductErrors.ProductTypeRequired);
+        if (productTypeId == Guid.Empty) 
+            return Result.Failure(ProductErrors.ProductTypeRequired);
 
         ProductTypeId = productTypeId;
         return Result.Success();
@@ -177,5 +340,7 @@ public sealed class Product : BaseEntity
         Sku = normalizedSku;
         return Result.Success();
     }
+
+    private void TouchRelatedData() => UpdatedAt = DateTimeOffset.UtcNow;
 
 }

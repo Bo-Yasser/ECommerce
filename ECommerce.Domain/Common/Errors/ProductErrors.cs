@@ -43,7 +43,7 @@ public static class ProductErrors
         Error.Validation("Product.DescriptionLengthExceeded", $"Product Description Cannot Exceed {Product.MaxDescriptionLength} characters.");
 
     public static readonly Error PictureUrlLengthExceeded =
-        Error.Validation("Product.PictureUrlLengthExceeded", $"Product Picture Url Cannot Exceed {Product.MaxPictureUrlLength} characters.");
+        Error.Validation("Product.PictureUrlLengthExceeded", $"Product Picture Url Cannot Exceed {Product.MaxMainPictureUrlLength} characters.");
 
     public static readonly Error SkuRequired =
         Error.Validation("Product.SkuRequired", "Product SKU is required");
@@ -71,5 +71,65 @@ public static class ProductErrors
         Error.Failure("Product.DeleteFailed", "Product could not be deleted");
 
     public static readonly Error ConcurrencyConflict =
-        Error.Conflict("Product.Stock.ConcurrencyConflict", "Stock was updated by another process. Please refresh and try again.");
+        Error.Conflict("Product.ConcurrencyConflict", "Product was updated by another process. Please refresh and try again.");
+
+    // ProductImage
+
+    public static readonly Error ImageDisplayOrderNegative =
+        Error.Validation("Product.Image.DisplayOrderNegative", "Product image display order cannot be negative.");
+
+    public static readonly Error ImageAlreadyExists =
+        Error.Conflict("Product.Image.AlreadyExists", "This image has already been added to the product.");
+
+    public static readonly Error ImageLimitReached =
+        Error.Conflict("Product.Image.LimitReached", $"A product cannot have more than {Product.MaxGalleryImages} images.");
+
+    public static readonly Error ImageNotFound =
+        Error.NotFound("Product.Image.NotFound", "Product image not found");
+
+    public static readonly Error ImageDisplayOrderAlreadyUsed =
+        Error.Conflict("Product.Image.ImageDisplayOrderAlreadyUsed", "Product image display order is already used");
+
+    public static readonly Error ImageInvalidId =
+        Error.Validation("Product.Image.InvalidId", "Product image Id is invalid");
+
+    public static readonly Error ImageUrlRequired =
+        Error.Validation("Product.Image.UrlRequired", "Product image url is required");
+
+    public static readonly Error ImageUrlLengthExceeded =
+        Error.Validation("Product.Image.UrlLengthExceeded", $"Product image url cannot exceed {ProductImage.MaxUrlLength} characters.");
+
+    public static readonly Error ImageUrlInvalid =
+        Error.Validation("Product.Image.UrlInvalid", "Product image URL must be an absolute HTTP or HTTPS URL.");
+
+    public static readonly Error ImageStorageKeyRequired =
+        Error.Validation("Product.Image.StorageKeyRequired", "Product image storage key is required.");
+
+    public static readonly Error ImageStorageKeyLengthExceeded =
+        Error.Validation("Product.Image.StorageKeyLengthExceeded", $"Product image storage key cannot exceed {ProductImage.MaxStorageKeyLength} characters.");
+
+    public static readonly Error ImageFileRequired =
+        Error.Validation("Product.Image.FileRequired", "An image file is required.");
+
+    public static readonly Error ImageFileTooLarge =
+        Error.Validation("Product.Image.FileTooLarge", "Product image cannot exceed 5 MB.");
+
+    public static readonly Error ImageFileFormatNotSupported =
+        Error.Validation("Product.Image.FileFormatNotSupported", "Only JPEG, PNG, and WebP images are supported.");
+
+    public static readonly Error ImageRowVersionRequired =
+        Error.Validation("Product.Image.RowVersionRequired", "The current product row version is required.");
+
+    public static readonly Error ImageFileInvalid =
+        Error.Validation("Product.Image.FileInvalid", "The uploaded file is not a valid image.");
+
+    public static readonly Error ImageAnimationNotSupported =
+        Error.Validation("Product.Image.AnimationNotSupported", "Animated images are not supported.");
+
+    public static readonly Error ImageDimensionsExceeded =
+        Error.Validation("Product.Image.DimensionsExceeded", "Image dimensions exceed the allowed limits.");
+
+    public static readonly Error ImageProcessingFailed =
+        Error.Failure("Product.Image.ProcessingFailed", "The image could not be processed.");
+
 }

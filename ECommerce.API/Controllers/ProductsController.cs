@@ -1,16 +1,23 @@
-﻿using ECommerce.API.Contracts.Responses;
-using ECommerce.UseCases.Features.Products.Queries.GetPagedProducts;
-using ECommerce.UseCases.Features.Products.Responses;
-using ECommerce.UseCases.Features.Products.Queries.GetProductById;
-using MediatR;
-using Microsoft.AspNetCore.Mvc;
-using ECommerce.API.Constants;
-using ECommerce.UseCases.Features.Products.Commands.CreateProduct;
-using ECommerce.UseCases.Features.Products.Commands.UpdateProduct;
-using ECommerce.UseCases.Features.Products.Commands.DeleteProduct;
-using Microsoft.AspNetCore.Authorization;
-using ECommerce.Domain.Constants;
+﻿using ECommerce.API.Constants;
 using ECommerce.API.Contracts.Requests.Products;
+using ECommerce.API.Contracts.Responses;
+using ECommerce.Domain.Common;
+using ECommerce.Domain.Common.Errors;
+using ECommerce.Domain.Constants;
+using ECommerce.UseCases.Common.Images;
+using ECommerce.UseCases.Common.Models;
+using ECommerce.UseCases.Features.Products.Commands.AddProductImage;
+using ECommerce.UseCases.Features.Products.Commands.CreateProduct;
+using ECommerce.UseCases.Features.Products.Commands.DeleteProduct;
+using ECommerce.UseCases.Features.Products.Commands.RemoveProductImage;
+using ECommerce.UseCases.Features.Products.Commands.ReplaceMainPicture;
+using ECommerce.UseCases.Features.Products.Commands.UpdateProduct;
+using ECommerce.UseCases.Features.Products.Queries.GetPagedProducts;
+using ECommerce.UseCases.Features.Products.Queries.GetProductById;
+using ECommerce.UseCases.Features.Products.Responses;
+using MediatR;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 
 namespace ECommerce.API.Controllers;
 
@@ -47,6 +54,7 @@ public class ProductsController(ISender sender) : ApiControllerBase
     /// Gets a product by its Id
     /// </summary>
     /// <param name="id">The unique identifier of the product</param>
+    /// <param name="currency">An optional currency to choose</param>
     /// <param name="ct">A CancellationToken used to cancel the request</param>
     /// <returns>
     /// Returns the product details if found, otherwise returns a 404 Not Found response
@@ -59,9 +67,14 @@ public class ProductsController(ISender sender) : ApiControllerBase
     [ProducesResponseType(typeof(ApiResponse<ProductResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<ApiResponse<ProductResponse>>> GetById(Guid id, CancellationToken ct = default)
+    public async Task<ActionResult<ApiResponse<ProductResponse>>> GetById(
+        Guid id,
+        [FromQuery] string? currency = null,
+        CancellationToken ct = default)
     {
-        var result = await sender.Send(new GetProductByIdQuery(id), ct);
+        var result = await sender.Send(
+            new GetProductByIdQuery(id, currency),
+            ct);
         if (result.IsFailure)
             return Problem(result);
 
@@ -83,16 +96,43 @@ public class ProductsController(ISender sender) : ApiControllerBase
     /// <response code="403">Forbidden. User does not have the required role</response>
     [HttpPost]
     [Authorize(Roles = $"{Roles.Admin},{Roles.SuperAdmin}")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(ImageUploadLimits.MaxRequestBodyBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = ImageUploadLimits.MaxFileSizeBytes)]
     [ProducesResponseType(typeof(ApiResponse<Guid>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<ActionResult<ApiResponse<Guid>>> Create(
-        [FromBody] CreateProductCommand request,
+        [FromForm] CreateProductRequest request,
         CancellationToken ct = default)
     {
-        var result = await sender.Send(request, ct);
+        var fileValidation = ValidateImageFile(request.MainPicture);
+
+        if (fileValidation is not null)
+            return fileValidation;
+
+        await using var stream = request.MainPicture!.OpenReadStream();
+
+        var priceOverrides = request.PriceOverrides?
+            .Select(item => new CurrencyPriceInput(
+                item.CurrencyCode,
+                item.Amount))
+            .ToArray();
+
+        var command = new CreateProductCommand(
+            request.Sku,
+            request.Name,
+            request.Description,
+            request.BasePriceUsd,
+            request.ProductTypeId,
+            request.ProductBrandId,
+            stream,
+            priceOverrides);
+
+        var result = await sender.Send(command, ct);
+
         if (result.IsFailure)
             return Problem(result);
 
@@ -141,7 +181,6 @@ public class ProductsController(ISender sender) : ApiControllerBase
             request.Name,
             request.Description,
             request.Price,
-            request.PictureUrl,
             request.ProductTypeId,
             request.ProductBrandId,
             request.RowVersion);
@@ -188,5 +227,145 @@ public class ProductsController(ISender sender) : ApiControllerBase
             return Problem(result);
 
         return Success(ProductMessages.DeletedSuccessfully);
+    }
+
+    [HttpPut("{id:guid}/main-picture")]
+    [Authorize(Roles = $"{Roles.Admin},{Roles.SuperAdmin}")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(ImageUploadLimits.MaxRequestBodyBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = ImageUploadLimits.MaxFileSizeBytes)]
+    [ProducesResponseType(typeof(ApiResponse<ReplaceMainPictureResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<ApiResponse<ReplaceMainPictureResponse>>> ReplaceMainPicture(
+        Guid id,
+        [FromForm] ReplaceMainPictureRequest request,
+        CancellationToken ct = default)
+    {
+        var fileValidation = ValidateImageFile(request.File);
+
+        if (fileValidation is not null)
+            return fileValidation;
+
+        if (!TryParseRowVersion(request.RowVersion, out var rowVersion))
+            return Problem(Result.Failure(ProductErrors.ImageRowVersionRequired));
+
+        await using var stream = request.File!.OpenReadStream();
+
+        var command = new ReplaceMainPictureCommand(
+            id,
+            stream,
+            rowVersion);
+
+        var result = await sender.Send(command, ct);
+
+        if (result.IsFailure)
+            return Problem(result);
+
+        return Success(result.Value, ProductMessages.MainPictureUpdatedSuccessfully);
+    }
+    /// <summary>
+    /// Uploads an additional image to the product gallery. The main PictureUrl
+    /// remains a separate product field.
+    /// </summary>
+    [HttpPost("{id:guid}/images")]
+    [Authorize(Roles = $"{Roles.Admin},{Roles.SuperAdmin}")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(ImageUploadLimits.MaxRequestBodyBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = ImageUploadLimits.MaxFileSizeBytes)]
+    [ProducesResponseType(typeof(ApiResponse<AddProductImageResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<ApiResponse<AddProductImageResponse>>> AddImage(
+        Guid id,
+        [FromForm] AddProductImageRequest request,
+        CancellationToken ct = default)
+    {
+        var fileValidation = ValidateImageFile(request.File);
+
+        if (fileValidation is not null)
+            return fileValidation;
+
+        if (!TryParseRowVersion(request.RowVersion, out var rowVersion))
+            return Problem(Result.Failure(ProductErrors.ImageRowVersionRequired));
+
+        await using var stream = request.File!.OpenReadStream();
+
+        var command = new AddProductImageCommand(
+            id,
+            stream,
+            request.DisplayOrder,
+            rowVersion);
+
+        var result = await sender.Send(command, ct);
+
+        if (result.IsFailure)
+            return Problem(result);
+
+        return Success(result.Value, ProductMessages.ImageAddedSuccessfully);
+    }
+
+    /// <summary>
+    /// Removes an image from the product gallery and returns the new product row version.
+    /// </summary>
+    [HttpDelete("{id:guid}/images/{imageId:guid}")]
+    [Authorize(Roles = $"{Roles.Admin},{Roles.SuperAdmin}")]
+    [ProducesResponseType(typeof(ApiResponse<RemoveProductImageResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<ApiResponse<RemoveProductImageResponse>>> RemoveImage(
+        Guid id,
+        Guid imageId,
+        [FromBody] RemoveProductImageRequest request,
+        CancellationToken ct = default)
+    {
+        if (!TryParseRowVersion(request.RowVersion, out var rowVersion))
+            return Problem(Result.Failure(ProductErrors.ImageRowVersionRequired));
+
+        var result = await sender.Send(
+            new RemoveProductImageCommand(id, imageId, rowVersion),
+            ct);
+
+        if (result.IsFailure)
+            return Problem(result);
+
+        return Success(result.Value, ProductMessages.ImageRemovedSuccessfully);
+    }
+
+    private static bool TryParseRowVersion(string? encoded, out byte[] rowVersion)
+    {
+        rowVersion = [];
+
+        if (string.IsNullOrWhiteSpace(encoded))
+            return false;
+
+        try
+        {
+            rowVersion = Convert.FromBase64String(encoded);
+            return rowVersion.Length == 8;
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
+    }
+    private ActionResult? ValidateImageFile(IFormFile? file)
+    {
+        if (file is null || file.Length == 0)
+            return Problem(Result.Failure(ProductErrors.ImageFileRequired));
+
+        if (file.Length > ImageUploadLimits.MaxFileSizeBytes)
+            return Problem(Result.Failure(ProductErrors.ImageFileTooLarge));
+
+        return null;
     }
 }

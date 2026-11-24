@@ -8,9 +8,10 @@ using MediatR;
 namespace ECommerce.UseCases.Features.Products.Queries.GetPagedProducts;
 
 public sealed record GetPagedProductsQuery(
-        int PageNumber = 1,
-        int PageSize = 5,
-        ProductFilters? Filters = null,
-        ProductSortField SortBy = ProductSortField.Name,
-        bool SortDescending = false
-    ) : IRequest<Result<PagedResult<ProductResponse>>>;
+    int PageNumber = 1,
+    int PageSize = 5,
+    ProductFilters? Filters = null,
+    ProductSortField SortBy = ProductSortField.Name,
+    bool SortDescending = false,
+    string? Currency = null)
+    : IRequest<Result<PagedResult<ProductResponse>>>;

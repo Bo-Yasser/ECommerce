@@ -1,17 +1,22 @@
 ﻿using ECommerce.Domain.Common;
 using ECommerce.Domain.Common.Errors;
 using ECommerce.Domain.Entities;
+using ECommerce.Domain.Entities.Pricing;
 using ECommerce.Domain.Repositories;
 using ECommerce.UseCases.Common.Exceptions;
+using ECommerce.UseCases.Common.Options;
+using ECommerce.UseCases.Common.Utilities;
 using ECommerce.UseCases.Features.Products.Specifications;
 using MediatR;
+using Microsoft.Extensions.Options;
 
 namespace ECommerce.UseCases.Features.Products.Commands.UpdateProduct;
 public sealed class UpdateProductCommandHandler(
     IRepository<Product> productsRepository,
     IReadRepository<ProductBrand> brandsRepository,
     IReadRepository<ProductType> typesRepository,
-    IUnitOfWork unitOfWork)
+    IUnitOfWork unitOfWork,
+    IOptions<CurrencySettings> currencySettings)
     : IRequestHandler<UpdateProductCommand, Result>
 {
     public async Task<Result> Handle(UpdateProductCommand request, CancellationToken cancellationToken)
@@ -54,6 +59,20 @@ public sealed class UpdateProductCommandHandler(
         if (exisitingProductName)
             return Result.Failure(ProductErrors.NameAlreadyExists);
 
+        IReadOnlyList<CurrencyPriceOverride>? overridesToApply = null;
+
+        if (request.PriceOverrides is not null)
+        {
+            var overridesResult = CurrencyPriceOverrideFactory.Create(
+                request.PriceOverrides,
+                currencySettings.Value);
+
+            if (overridesResult.IsFailure)
+                return Result.Failure(overridesResult.Error!);
+
+            overridesToApply = overridesResult.Value;
+        }
+
         await unitOfWork.BeginTransactionAsync(cancellationToken);
         try
         {
@@ -61,10 +80,10 @@ public sealed class UpdateProductCommandHandler(
                 request.Sku,
                 request.Name,
                 request.Description,
-                request.PictureUrl,
-                request.Price,
+                request.BasePriceUsd,
                 request.ProductBrandId,
-                request.ProductTypeId);
+                request.ProductTypeId,
+                overridesToApply);
 
             if (productResult.IsFailure)
             {

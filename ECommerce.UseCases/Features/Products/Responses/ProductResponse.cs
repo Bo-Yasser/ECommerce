@@ -1,4 +1,6 @@
-﻿namespace ECommerce.UseCases.Features.Products.Responses;
+﻿using ECommerce.UseCases.Common.Models;
+
+namespace ECommerce.UseCases.Features.Products.Responses;
 
 public sealed record ProductResponse(
     Guid Id,
@@ -6,9 +8,13 @@ public sealed record ProductResponse(
     string Name,
     string Description,
     decimal Price,
-    string PictureUrl,
+    string Currency,
+    decimal BasePriceUsd,
+    IReadOnlyList<CurrencyPriceOverrideResponse> PriceOverrides,
+    string MainPictureUrl,
     string ProductType,
     string ProductBrand,
     byte[] RowVersion,
     int AvailableStock,
-    bool InStock);
+    bool InStock,
+    IReadOnlyList<ProductImageResponse> Images);

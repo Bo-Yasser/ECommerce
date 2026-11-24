@@ -6,23 +6,18 @@ namespace ECommerce.UseCases.Features.Products.Specifications;
 
 public sealed class ProductByIdToResponseSpecification : Specification<Product, ProductResponse>
 {
-    public ProductByIdToResponseSpecification(Guid productId)
+    public ProductByIdToResponseSpecification(
+        Guid productId,
+        string currency = "usd",
+        string baseCurrency = "usd",
+        decimal exchangeRate = 1m)
     {
         Query
-            .Where(p => p.Id == productId)
-            .Select(product => new ProductResponse
-            (
-                product.Id,
-                product.Sku,
-                product.Name,
-                product.Description,
-                product.Price,
-                product.PictureUrl,
-                product.ProductType.Name,
-                product.ProductBrand.Name,
-                product.RowVersion,
-                product.Stock.Quantity,
-                product.Stock.Quantity > 0
-            ));
+            .Where(product => product.Id == productId)
+            .Select(
+                ProductPricingExpressions.ToResponse(
+                    currency,
+                    baseCurrency,
+                    exchangeRate));
     }
 }

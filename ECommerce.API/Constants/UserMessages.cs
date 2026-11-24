@@ -16,6 +16,14 @@ public static class UserMessages
     public const string AddressRemovedSuccessfully = "Address removed successfully.";
     public const string DefaultAddressSetSuccessfully = "Default address set successfully.";
 
+    // User Management Messages
+    public const string UsersRetrievedSuccessfully = "Users retrieved successfully.";
+    public const string UserRetrievedSuccessfully = "User details retrieved successfully.";
+    public const string RoleUpdatedSuccessfully = "User role updated successfully.";
+    public const string RoleRemovedSuccessfully = "User role removed successfully.";
+    public const string UserLockedSuccessfully = "User account locked successfully.";
+    public const string UserUnlockedSuccessfully = "User account unlocked successfully.";
+
     // Account Management (Future-proofing)
     public const string AccountDeactivatedSuccessfully = "Account deactivated successfully.";
     public const string AccountDeletedSuccessfully = "Account deleted successfully.";

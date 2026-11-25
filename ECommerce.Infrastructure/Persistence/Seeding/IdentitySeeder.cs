@@ -9,10 +9,8 @@ namespace ECommerce.Infrastructure.Persistence.Seeding;
 public class IdentitySeeder(
     RoleManager<ApplicationRole> roleManager,
     UserManager<ApplicationUser> userManager,
-    IConfiguration config) : IDataSeeder
+    IConfiguration config)
 {
-    public int Order => 0;
-
     public async Task SeedAsync(CancellationToken cancellationToken = default)
     {
         await SeedRolesAsync(cancellationToken);
@@ -21,39 +19,72 @@ public class IdentitySeeder(
 
     private async Task SeedRolesAsync(CancellationToken ct)
     {
-        if (await roleManager.Roles.AnyAsync(ct))
-            return;
-
-        foreach(var roleName in Roles.All)
+        foreach (var roleName in Roles.All)
         {
-            await roleManager.CreateAsync(new ApplicationRole(roleName)
+            if (await roleManager.Roles.AnyAsync(role => role.Name == roleName,ct))
+                continue;
+
+            var roleResult = await roleManager.CreateAsync(
+                new ApplicationRole(roleName)
+                {
+                    Description = $"{roleName} System Role"
+                });
+
+            if (!roleResult.Succeeded)
             {
-                Description = $"{roleName} System Role"
-            });
+                var errors = string.Join(", ", roleResult.Errors.Select(e => e.Description));
+
+                throw new InvalidOperationException($"Failed to create role '{roleName}': {errors}");
+            }
         }
     }
 
     private async Task SeedSuperAdminAsync(CancellationToken ct)
     {
         var section = config.GetSection("Seed:SuperAdmin");
+
         var superAdminEmail = section["Email"];
         var superAdminPassword = section["Password"];
+        var displayName = section["DisplayName"] ?? "Super Admin";
 
-        if (string.IsNullOrWhiteSpace(superAdminEmail) || string.IsNullOrWhiteSpace(superAdminPassword))
-            return;
-        if(await userManager.Users.AnyAsync(u => u.Email == superAdminEmail, ct))
-            return;
-
-        var user = new ApplicationUser
+        if (string.IsNullOrWhiteSpace(superAdminEmail) ||
+            string.IsNullOrWhiteSpace(superAdminPassword))
         {
-            UserName = superAdminEmail,
-            Email = superAdminEmail,
-            EmailConfirmed = true,
-            DisplayName = section["DisplayName"] ?? "Super Admin"
-        };
+            throw new InvalidOperationException("Seed:SuperAdmin:Email and Seed:SuperAdmin:Password are required.");
+        }
 
-        var result = await userManager.CreateAsync(user, superAdminPassword);
-        if (result.Succeeded) 
-            await userManager.AddToRoleAsync(user, Roles.SuperAdmin);
+        var user = await userManager.Users.SingleOrDefaultAsync(u => u.Email == superAdminEmail, ct);
+
+        if (user is null)
+        {
+            user = new ApplicationUser
+            {
+                UserName = superAdminEmail,
+                Email = superAdminEmail,
+                EmailConfirmed = true,
+                DisplayName = displayName
+            };
+
+            var createResult =await userManager.CreateAsync(user, superAdminPassword);
+
+            if (!createResult.Succeeded)
+            {
+                var errors = string.Join(", ", createResult.Errors.Select(e => e.Description));
+
+                throw new InvalidOperationException($"Failed to create SuperAdmin '{superAdminEmail}': {errors}");
+            }
+        }
+
+        if (!await userManager.IsInRoleAsync(user, Roles.SuperAdmin))
+        {
+            var roleResult = await userManager.AddToRoleAsync(user, Roles.SuperAdmin);
+
+            if (!roleResult.Succeeded)
+            {
+                var errors = string.Join(", ", roleResult.Errors.Select(e => e.Description));
+
+                throw new InvalidOperationException($"Failed to assign SuperAdmin role to '{superAdminEmail}': {errors}");
+            }
+        }
     }
 }

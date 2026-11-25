@@ -7,7 +7,7 @@ namespace ECommerce.Infrastructure.Persistence.Seeding;
 
 public class ProductBrandSeeder(StoreDbContext dbContext) : IDataSeeder
 {
-    public int Order => 1;
+    public int Order => 0;
 
     public async Task SeedAsync(CancellationToken ct = default)
     {

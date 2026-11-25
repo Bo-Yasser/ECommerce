@@ -6,7 +6,7 @@ namespace ECommerce.Infrastructure.Persistence.Seeding;
 
 public sealed class DeliveryMethodSeeder(StoreDbContext dbContext) : IDataSeeder
 {
-    public int Order => 3;
+    public int Order => 2;
     public async Task SeedAsync(CancellationToken cancellationToken = default)
     {
         if (await dbContext.DeliveryMethods.AnyAsync(cancellationToken))

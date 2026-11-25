@@ -6,4 +6,6 @@ namespace ECommerce.UseCases.Features.Orders.Commands.CreateOrder;
 
 public sealed record CreateOrderCommand(
     Guid ShippingAddressId,
-    Guid DeliveryMethodId) : IRequest<Result<OrderResponse>>;
+    Guid DeliveryMethodId,
+    string? Currency = null,
+    string? IdempotencyKey = null) : IRequest<Result<OrderResponse>>;

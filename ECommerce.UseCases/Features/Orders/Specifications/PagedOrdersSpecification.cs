@@ -33,7 +33,8 @@ public sealed class PagedOrdersSpecification : Specification<Order, OrderRespons
         query.Select(o => new OrderResponse(
             o.Id,
             o.UserId,
-            o.Status,
+            o.OrderStatus,
+            o.PaymentStatus,
             o.DeliveryMethodId,
             new OrderDeliveryMethodResponse(
                 o.DeliveryMethod.DeliveryMethodName,
@@ -47,10 +48,24 @@ public sealed class PagedOrdersSpecification : Specification<Order, OrderRespons
                 o.ShippingAddress.City,
                 o.ShippingAddress.Street,
                 o.ShippingAddress.PostalCode),
+            o.Currency,
+            o.ExchangeRateSnapshot != null
+                ? new ExchangeRateQuoteResponse(
+                    o.ExchangeRateSnapshot.BaseCurrency,
+                    o.ExchangeRateSnapshot.QuoteCurrency,
+                    o.ExchangeRateSnapshot.Rate,
+                    o.ExchangeRateSnapshot.RateDate,
+                    o.ExchangeRateSnapshot.Provider) 
+                : null,
             o.SubTotal,
             o.ShippingCost,
             o.Total,
             o.CreatedAt,
+            o.PaidAtUtc,
+            o.ShippedAtUtc,
+            o.DeliveredAtUtc,
+            o.Carrier,
+            o.TrackingNumber,
             o.Items.Select(i => new OrderItemResponse(
                 i.Id,
                 i.ProductId,
@@ -99,11 +114,11 @@ public sealed class PagedOrdersSpecification : Specification<Order, OrderRespons
 
             case OrderSortField.Status:
                 if (sortDescending)
-                    query.OrderByDescending(o => o.Status)
+                    query.OrderByDescending(o => o.OrderStatus)
                         .ThenByDescending(o => o.CreatedAt)
                         .ThenByDescending(o => o.Id);
                 else
-                    query.OrderBy(o => o.Status)
+                    query.OrderBy(o => o.OrderStatus)
                         .ThenBy(o => o.CreatedAt)
                         .ThenBy(o => o.Id);
                 break;
@@ -152,11 +167,11 @@ public sealed class PagedOrdersSpecification : Specification<Order, OrderRespons
             case OrderSortField.CreatedAt:
                 if (sortDescending)
                     query.OrderByDescending(o => o.CreatedAt)
-                        .ThenByDescending(o => o.Status)
+                        .ThenByDescending(o => o.OrderStatus)
                         .ThenByDescending(o => o.Id);
                 else
                     query.OrderBy(p => p.CreatedAt)
-                        .ThenBy(o => o.Status)
+                        .ThenBy(o => o.OrderStatus)
                         .ThenBy(o => o.Id);
                 break;
         }

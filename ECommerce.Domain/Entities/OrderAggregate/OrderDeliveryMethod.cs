@@ -71,14 +71,16 @@ public sealed class OrderDeliveryMethod
         return Result.Success();
     }
 
-    public static Result<OrderDeliveryMethod> FromDeliveryMethod(DeliveryMethod deliveryMethod)
+    public static Result<OrderDeliveryMethod> FromDeliveryMethod(
+        DeliveryMethod deliveryMethod,
+        decimal resolvedPrice)
     {
         if (deliveryMethod is null)
             return Result<OrderDeliveryMethod>.Failure(OrderErrors.OrderDeliveryMethodRequired);
 
         return Create(
             deliveryMethod.Name,
-            deliveryMethod.Price,
+            resolvedPrice,
             deliveryMethod.EstimatedDeliveryTime);
     }
 }

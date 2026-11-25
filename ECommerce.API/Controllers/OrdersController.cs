@@ -209,10 +209,17 @@ public class OrdersController(ISender sender) : ApiControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<ActionResult<ApiResponse<OrderResponse>>> Create(
-        [FromBody] CreateOrderCommand request,
+        [FromBody] CreateOrderRequest request,
+        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null,
         CancellationToken ct = default)
     {
-        var result = await sender.Send(request, ct);
+        var command = new CreateOrderCommand(
+            request.ShippingAddressId,
+            request.DeliveryMethodId,
+            request.Currency,
+            idempotencyKey);
+
+        var result = await sender.Send(command, ct);
 
         if (result.IsFailure)
             return Problem(result);
@@ -342,11 +349,11 @@ public class OrdersController(ISender sender) : ApiControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Ship(
         Guid id,
-        [FromBody] OrderConcurrencyRequest request,
+        [FromBody] ShipOrderRequest request,
         CancellationToken ct = default)
     {
         var result = await sender.Send(
-            new ShipOrderCommand(id, request.RowVersion),
+            new ShipOrderCommand(id, request.Carrier, request.TrackingNumber, request.RowVersion),
             ct);
 
         if (result.IsFailure)

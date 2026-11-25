@@ -32,7 +32,7 @@ public sealed class ShipOrderCommandHandler(
                 return Result.Failure(OrderErrors.ConcurrencyConflict);
             }
 
-            var shipResult = order.Ship();
+            var shipResult = order.Ship(request.Carrier, request.TrackingNumber);
             if (shipResult.IsFailure)
             {
                 await unitOfWork.RollbackTransactionAsync(cancellationToken);

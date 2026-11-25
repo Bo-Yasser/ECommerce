@@ -89,7 +89,7 @@ public static class OrderSpecificationExtensions
 
         if (filters.Status is OrderStatus status)
             query = where(query, o =>
-                o.Status == status);
+                o.OrderStatus == status);
         return query;
     }
 }

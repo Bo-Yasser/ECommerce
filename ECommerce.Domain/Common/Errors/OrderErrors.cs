@@ -29,12 +29,11 @@ public static class OrderErrors
     public static readonly Error AlreadyShipped =
         Error.Conflict("Order.AlreadyShipped", "Order has already been shipped and cannot be canceled or modified");
 
-    public static readonly Error PaymentFailed =
-        Error.Failure("Order.PaymentFailed", "Payment process for this order failed");
-
     public static readonly Error CannotCancel =
-        Error.Validation("Order.CannotCancel", "The order cannot be cancelled! only pending orders can be cancelled.");
+        Error.Conflict("Order.CannotCancel", "The order cannot be cancelled! only pending orders can be cancelled.");
 
+    public static readonly Error OrderItemsLocked =
+        Error.Conflict("Order.ItemsLocked", "Order items cannot be modified after payment preparation has started.");
 
     public static readonly Error InvalidStatusTransition =
         Error.Conflict("Order.InvalidStatusTransition", "Cannot transition to the requested order status");
@@ -53,6 +52,27 @@ public static class OrderErrors
 
     public static readonly Error ConcurrencyConflict =
         Error.Conflict("Order.ConcurrencyConflict", "Order was updated by another process. Please refresh and try again.");
+
+    public static readonly Error InvalidCurrency =
+        Error.Validation("Order.InvalidCurrency", "Order currency is invalid.");
+
+    public static readonly Error CurrencyLengthExceeded =
+        Error.Validation("Order.CurrencyLengthExceeded", $"Order currency cannot exceed {Order.MaxCurrencyLength} characters.");
+
+    public static readonly Error UnsupportedCurrency =
+        Error.Validation("Order.UnsupportedCurrency", "The selected currency is not supported.");
+
+    public static readonly Error CarrierRequired =
+        Error.Validation("Order.Shipment.CarrierRequired", "The shipping carrier is required.");
+
+    public static readonly Error CarrierLengthExceeded =
+        Error.Validation("Order.Shipment.CarrierLengthExceeded", $"The shipping carrier cannot exceed {Order.MaxCarrierLength} characters.");
+
+    public static readonly Error TrackingNumberRequired =
+        Error.Validation("Order.Shipment.TrackingNumberRequired", "The tracking number is required.");
+
+    public static readonly Error TrackingNumberLengthExceeded =
+        Error.Validation("Order.Shipment.TrackingNumberLengthExceeded", $"The tracking number cannot exceed {Order.MaxTrackingNumberLength} characters.");
 
     // OrderItem
     public static readonly Error OrderItemInvalidId =
@@ -96,7 +116,6 @@ public static class OrderErrors
     public static readonly Error OrderDeliveryMethodUnavailable =
         Error.Validation("Order.DeliveryMethod.Unavailable", "Delivery Method is unavailable");
 
-
     public static readonly Error OrderDeliveryMethodInvalidId =
         Error.Validation("Order.DeliveryMethod.InvalidId", "Delivery Method Id is invalid");
 
@@ -118,16 +137,19 @@ public static class OrderErrors
     // ShippingAddress
     public static readonly Error ShippingAddressFirstNameRequired =
         Error.Validation("Order.ShippingAddress.FirstNameRequired", "Recipient first name is required");
+
     public static readonly Error ShippingAddressFirstNameLengthExceeded =
         Error.Validation("Order.ShippingAddress.FirstNameLengthExceeded", $"First name cannot exceed {ShippingAddress.MaxNameLength} characters.");
 
     public static readonly Error ShippingAddressLastNameRequired =
         Error.Validation("Order.ShippingAddress.LastNameRequired", "Recipient last name is required");
+
     public static readonly Error ShippingAddressLastNameLengthExceeded =
         Error.Validation("Order.ShippingAddress.LastNameLengthExceeded", $"Last name cannot exceed {ShippingAddress.MaxNameLength} characters.");
 
     public static readonly Error ShippingAddressPhoneNumberRequired =
         Error.Validation("Order.ShippingAddress.PhoneNumberRequired", "Phone number is required");
+
     public static readonly Error ShippingAddressPhoneNumberLengthExceeded =
         Error.Validation("Order.ShippingAddress.PhoneNumberLengthExceeded", $"Phone number cannot exceed {ShippingAddress.MaxPhoneLength} characters.");
 
@@ -155,4 +177,28 @@ public static class OrderErrors
     public static readonly Error StockNotFound =
         Error.NotFound("Order.Stock.StockNotFound", "Stock information for the specified product was not found.");
 
+    // ExchangeRateSnapshot
+    public static readonly Error ProviderRequired =
+        Error.Validation("Order.OrderExchangeRateSnapshot.ProviderRequired", "Exchange rate provider is required.");
+
+    public static readonly Error InvalidRateDate =
+        Error.Validation("Order.OrderExchangeRateSnapshot.InvalidRateDate", "Exchange rate date is required.");
+
+    public static readonly Error InvalidRate =
+        Error.Validation("Order.OrderExchangeRateSnapshot.InvalidRate", "Exchange rate must be greater than zero.");
+
+    public static readonly Error SameCurrencies =
+        Error.Validation("Order.OrderExchangeRateSnapshot.SameCurrencies", "Base and quote currencies must be different.");
+
+    public static readonly Error InvalidQuoteCurrency =
+        Error.Validation("Order.OrderExchangeRateSnapshot.InvalidQuoteCurrency", "The quote currency code is invalid.");
+
+    public static readonly Error InvalidBaseCurrency =
+        Error.Validation("Order.OrderExchangeRateSnapshot.InvalidBaseCurrency", "The base currency code is invalid.");
+
+    public static readonly Error ProviderTooLong = 
+        Error.Validation("Order.OrderExchangeRateSnapshot.ProviderTooLong", "Exchange rate provider name is too long.");
+
+    public static readonly Error ExchangeRateCurrencyMismatch =
+        Error.Validation("Order.OrderExchangeRateSnapshot.ExchangeRateCurrencyMismatch", "The exchange rate quote currency must match the order currency.");
 }

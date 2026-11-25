@@ -14,7 +14,7 @@ public sealed class GetOrderByIdQueryHandler(IReadRepository<Order> repository)
     public async Task<Result<OrderResponse>> Handle(GetOrderByIdQuery request, CancellationToken cancellationToken)
     {
         var order = await repository.FirstOrDefaultAsync(
-            new OrderWithItemsByIdSpecification(request.Id, asTracking: false),
+            new OrderByIdWithItemsSpecification(request.Id),
             cancellationToken);
 
         if (order is null)

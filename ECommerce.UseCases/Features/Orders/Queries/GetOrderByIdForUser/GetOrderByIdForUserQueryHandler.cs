@@ -21,7 +21,7 @@ public sealed class GetOrderByIdForUserQueryHandler(
             return Result<OrderResponse>.Failure(OrderErrors.TokenMissing);
 
         var order = await repository.FirstOrDefaultAsync(
-            new OrderWithItemsByIdSpecification(request.Id, userId.Value, asTracking: false),
+            new OrderByIdWithItemsSpecification(request.Id, userId.Value),
             cancellationToken);
 
         if(order is null)

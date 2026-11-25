@@ -21,7 +21,12 @@ public sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(o => o.UserId)
             .IsRequired();
 
-        builder.Property(o => o.Status)
+        builder.Property(o => o.OrderStatus)
+            .HasConversion<string>()
+            .HasMaxLength(20)
+            .IsRequired();
+
+        builder.Property(o => o.PaymentStatus)
             .HasConversion<string>()
             .HasMaxLength(20)
             .IsRequired();
@@ -40,6 +45,23 @@ public sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
 
         builder.Property(o => o.RowVersion)
             .IsRowVersion();
+
+        builder.Property(o => o.Currency)
+            .HasMaxLength(Order.MaxCurrencyLength)
+            .IsRequired();
+
+        builder.Property(o => o.IdempotencyKey)
+            .HasMaxLength(Order.MaxIdempotencyKeyLength)
+            .IsRequired(false);
+
+        builder.Property(o => o.PaymentRevision)
+            .IsRequired();
+
+        builder.Property(o => o.Carrier)
+            .HasMaxLength(Order.MaxCarrierLength);
+
+        builder.Property(o => o.TrackingNumber)
+            .HasMaxLength(Order.MaxTrackingNumberLength);
 
         builder.ComplexProperty(o => o.DeliveryMethod, dm =>
         {
@@ -100,19 +122,64 @@ public sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
                 .HasFilter("[IsDeleted] = 0");
         });
 
+        builder.ComplexProperty(o => o.ExchangeRateSnapshot, quote =>
+        {
+            quote.Property(q => q.BaseCurrency)
+                .HasColumnName("ExchangeRateBaseCurrency")
+                .HasMaxLength(OrderExchangeRateSnapshot.MaxCurrencyCodeLength)
+                .IsRequired();
+
+            quote.Property(q => q.QuoteCurrency)
+                .HasColumnName("ExchangeRateQuoteCurrency")
+                .HasMaxLength(OrderExchangeRateSnapshot.MaxCurrencyCodeLength)
+                .IsRequired();
+
+            quote.Property(q => q.Rate)
+                .HasColumnName("ExchangeRate")
+                .HasPrecision(28, 12)
+                .IsRequired();
+
+            quote.Property(q => q.RateDate)
+                .HasColumnName("ExchangeRateDate")
+                .HasColumnType("date")
+                .IsRequired();
+
+            quote.Property(q => q.Provider)
+                .HasColumnName("ExchangeRateProvider")
+                .HasMaxLength(OrderExchangeRateSnapshot.MaxProviderLength)
+                .IsRequired();
+        });
+
+        builder.HasMany(o => o.PaymentAttempts)
+            .WithOne()
+            .HasForeignKey(o => o.OrderId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Navigation(o => o.PaymentAttempts)
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
+
+        builder.Ignore(o => o.CurrentPaymentAttempt);
+
         builder.Navigation(o => o.Items)
             .UsePropertyAccessMode(PropertyAccessMode.Field);
 
-        builder.HasIndex(o => o.Status)
+        builder.HasIndex(o => o.OrderStatus)
             .HasFilter("[IsDeleted] = 0");
 
         builder.HasIndex(o => o.DeliveryMethodId)
             .HasFilter("[IsDeleted] = 0");
 
-        builder.HasIndex(o => new { o.UserId, o.Status })
+        builder.HasIndex(o => new { o.UserId, o.OrderStatus })
             .HasFilter("[IsDeleted] = 0");
 
         builder.HasIndex(o => new { o.UserId, o.CreatedAt })
             .HasFilter("[IsDeleted] = 0");
+
+        builder.HasIndex(o => new { o.UserId, o.IdempotencyKey })
+            .HasFilter("[IdempotencyKey] IS NOT NULL")
+            .IsUnique();
+
+        builder.HasIndex(o => o.TrackingNumber)
+            .HasFilter("[TrackingNumber] IS NOT NULL");
     }
 }

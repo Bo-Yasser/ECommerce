@@ -2,6 +2,7 @@
 using ECommerce.API.Contracts.Requests.Orders;
 using ECommerce.API.Contracts.Responses;
 using ECommerce.Domain.Constants;
+using ECommerce.UseCases.Common.Constants;
 using ECommerce.UseCases.Features.Orders.Commands.CancelOrder;
 using ECommerce.UseCases.Features.Orders.Commands.CreateOrder;
 using ECommerce.UseCases.Features.Orders.Commands.DeliverOrder;
@@ -13,6 +14,8 @@ using ECommerce.UseCases.Features.Orders.Queries.GetOrderByIdForUser;
 using ECommerce.UseCases.Features.Orders.Queries.GetPagedOrders;
 using ECommerce.UseCases.Features.Orders.Queries.GetPagedOrdersByUserId;
 using ECommerce.UseCases.Features.Orders.Responses;
+using ECommerce.UseCases.Features.Payments.Commands.CreateOrderPayment;
+using ECommerce.UseCases.Features.Payments.Responses;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -403,5 +406,52 @@ public class OrdersController(ISender sender) : ApiControllerBase
 
         return Success(OrderMessages.OrderDeliveredSuccessfully);
     }
+
+
+    /// <summary>
+    /// Prepares payment for an order using the selected payment provider.
+    /// Returns the payment session details required by the frontend.
+    /// </summary>
+    /// <param name="id">The order identifier.</param>
+    /// <param name="provider">
+    /// The selected payment provider. Defaults to Stripe.
+    /// </param>
+    /// <param name="ct">
+    /// A cancellation token to observe while waiting for the operation to complete.
+    /// </param>
+    /// <returns>
+    /// Returns the payment intent details and client secret when payment preparation succeeds.
+    /// </returns>
+    /// <response code="200">The payment intent was prepared successfully.</response>
+    /// <response code="400">The payment request is invalid or payment preparation failed because of a validation error.</response>
+    /// <response code="401">The caller is not authenticated.</response>
+    /// <response code="404">The order was not found or does not belong to the current user.</response>
+    /// <response code="409">Payment preparation conflicts with the current state of the order.</response>
+    /// <response code="500">An unexpected error occurred while preparing payment.</response>
+    [HttpPost("{id:guid}/payment-reference")]
+    [Authorize]
+    [ProducesResponseType(typeof(ApiResponse<PaymentSessionResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
+    public async Task<ActionResult<ApiResponse<PaymentSessionResponse>>> PreparePayment(
+        Guid id,
+        [FromQuery] string provider = PaymentProviderNames.Stripe,
+        CancellationToken ct = default)
+    {
+        var result = await sender.Send(
+            new CreateOrderPaymentCommand(id, provider),
+            ct);
+
+        if (result.IsFailure)
+            return Problem(result);
+
+        return Success(
+            result.Value,
+            PaymentMessages.PaymentReferenceCreatedSuccessfully);
+    }
+
 
 }

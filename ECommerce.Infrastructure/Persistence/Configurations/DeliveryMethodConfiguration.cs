@@ -1,4 +1,5 @@
 ﻿using ECommerce.Domain.Entities;
+using ECommerce.Domain.Entities.Pricing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -10,7 +11,7 @@ public sealed class DeliveryMethodConfiguration : IEntityTypeConfiguration<Deliv
     {
         builder.ToTable("DeliveryMethods", t =>
         {
-            t.HasCheckConstraint("CK_DeliveryMethods_Price", "[Price] >= 0");
+            t.HasCheckConstraint("CK_DeliveryMethods_BasePriceUsd", "[BasePriceUsd] >= 0");
             t.HasCheckConstraint("CK_DeliveryMethods_DisplayOrder", "[DisplayOrder] >= 0");
         });
 
@@ -28,9 +29,38 @@ public sealed class DeliveryMethodConfiguration : IEntityTypeConfiguration<Deliv
             .HasMaxLength(DeliveryMethod.MaxDeliveryTimeLength)
             .IsRequired();
 
-        builder.Property(dm => dm.Price)
-            .HasPrecision(18, 2)
-            .IsRequired();
+        builder.Property(dm => dm.BasePriceUsd)
+            .HasPrecision(18, 2);
+
+        builder.OwnsMany<CurrencyPriceOverride>(
+            "_priceOverrides",
+            prices =>
+            {
+                prices.ToTable("DeliveryMethodPriceOverrides");
+
+                prices.WithOwner()
+                    .HasForeignKey("DeliveryMethodId");
+
+                prices.Property(price => price.CurrencyCode)
+                    .HasMaxLength(3)
+                    .IsRequired();
+
+                prices.Property(price => price.Amount)
+                    .HasPrecision(18, 2)
+                    .IsRequired();
+
+                prices.HasKey(
+                    "DeliveryMethodId",
+                    nameof(CurrencyPriceOverride.CurrencyCode));
+
+                prices.ToTable(table =>
+                    table.HasCheckConstraint(
+                        "CK_DeliveryMethodPriceOverrides_Amount",
+                        "[Amount] >= 0"));
+            });
+
+        builder.Navigation("_priceOverrides")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
 
         builder.Property(dm => dm.IsAvailable)
             .HasDefaultValue(true);

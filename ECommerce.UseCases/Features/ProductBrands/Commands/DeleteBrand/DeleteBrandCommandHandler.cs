@@ -8,20 +8,28 @@ using MediatR;
 namespace ECommerce.UseCases.Features.ProductBrands.Commands.DeleteBrand;
 
 public sealed class DeleteBrandCommandHandler(
-    IRepository<ProductBrand> repository,
+    IRepository<ProductBrand> brandsRepository,
+    IRepository<Product> productsRepository,
     IUnitOfWork unitOfWork)
     : IRequestHandler<DeleteBrandCommand, Result>
 {
     public async Task<Result> Handle(DeleteBrandCommand request, CancellationToken cancellationToken)
     {
-        var existingBrand = await repository.FirstOrDefaultAsync(
+        var brand = await brandsRepository.FirstOrDefaultAsync(
             new BrandByIdSpecification(request.Id),
             cancellationToken);
 
-        if (existingBrand is null)
-            return Result.Failure(BrandErrors.AlreadyExists);
+        if (brand is null)
+            return Result.Failure(BrandErrors.NotFound);
 
-        repository.Delete(existingBrand);
+        var hasProducts = await productsRepository.AnyAsync(
+            new ProductsByBrandIdSpecification(request.Id),
+            cancellationToken);
+
+        if (hasProducts)
+            return Result.Failure(BrandErrors.InUse);
+
+        brandsRepository.Delete(brand);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Success();

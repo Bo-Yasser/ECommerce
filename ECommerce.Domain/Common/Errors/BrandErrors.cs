@@ -18,4 +18,7 @@ public static class BrandErrors
 
     public static readonly Error AlreadyExists =
         Error.Conflict("Brand.AlreadyExists", "Brand already exists");
+
+    public static readonly Error InUse =
+        Error.Conflict("Brand.InUse", "This brand cannot be deleted because active products are using it.");
 }

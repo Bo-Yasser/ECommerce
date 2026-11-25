@@ -9,7 +9,7 @@ public sealed class TypeByNameSpecification : Specification<ProductType>
     {
         var trimmed = name?.Trim().ToLower();
 
-        Query.Where(t => t.Name == trimmed).AsTracking();
+        Query.Where(t => t.Name == trimmed);
 
         if (excludeId.HasValue && excludeId.Value != Guid.Empty)
             Query.Where(t => t.Id != excludeId.Value);

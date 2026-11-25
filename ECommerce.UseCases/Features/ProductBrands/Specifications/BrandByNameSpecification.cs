@@ -9,7 +9,7 @@ public sealed class BrandByNameSpecification : Specification<ProductBrand>
     {
         var trimmed = name?.Trim().ToLower();
 
-        Query.Where(b => b.Name == trimmed).AsTracking();
+        Query.Where(b => b.Name == trimmed);
 
         if(excludeId.HasValue && excludeId != Guid.Empty)
             Query.Where(b => b.Id != excludeId);

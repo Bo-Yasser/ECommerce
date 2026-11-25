@@ -18,4 +18,7 @@ public static class TypeErrors
 
     public static readonly Error AlreadyExists =
         Error.Conflict("Type.AlreadyExists", "Type already exists");
+
+    public static readonly Error InUse =
+        Error.Conflict("Type.InUse", "This type cannot be deleted because active products are using it.");
 }

@@ -15,10 +15,17 @@ public sealed class UpdateBrandCommandHandler(
     public async Task<Result> Handle(UpdateBrandCommand request, CancellationToken cancellationToken)
     {
         var existingBrand = await repository.FirstOrDefaultAsync(
+            new BrandByIdSpecification(request.Id),
+            cancellationToken);
+
+        if(existingBrand is null)
+            return Result.Failure(BrandErrors.NotFound);
+
+        var existingName = await repository.AnyAsync(
             new BrandByNameSpecification(request.Name, request.Id),
             cancellationToken);
 
-        if (existingBrand is null)
+        if (existingName)
             return Result.Failure(BrandErrors.AlreadyExists);
 
         var updateResult = existingBrand.Update(request.Name);

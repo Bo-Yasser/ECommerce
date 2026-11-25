@@ -1,7 +1,5 @@
 ﻿using ECommerce.API.Filters;
 using ECommerce.API.Middlewares;
-using ECommerce.Infrastructure.Identity;
-using Microsoft.AspNetCore.Identity;
 using System.Reflection;
 using System.Text.Json.Serialization;
 
@@ -9,7 +7,9 @@ namespace ECommerce.API.Extensions;
 
 public static class DependencyInjection
 {
-    public static IServiceCollection AddPresentation(this IServiceCollection services, IConfiguration config)
+    public static IServiceCollection AddPresentation(
+        this IServiceCollection services,
+        IConfiguration configuration)
     {
         services.AddControllers(options =>
         {
@@ -32,16 +32,22 @@ public static class DependencyInjection
 
         services.AddApiVersioningConfig();
 
-        services.AddIdentity<ApplicationUser, ApplicationRole>(options =>
-        {
-            options.Password.RequiredLength = 8;
-            options.User.RequireUniqueEmail = true;
-            options.SignIn.RequireConfirmedEmail = true;
-        })
-            .AddEntityFrameworkStores<IdentityStoreDbContext>()
-            .AddDefaultTokenProviders();
+        var allowedOrigins = configuration
+            .GetSection("Cors:AllowedOrigins")
+            .Get<string[]>() ?? [];
 
-        services.AddAuthenticationAndAuthorization(config);
+        services.AddCors(options =>
+        {
+            options.AddPolicy("Frontend", policy =>
+            {
+                policy
+                    .WithOrigins(allowedOrigins)
+                    .AllowAnyMethod()
+                    .AllowAnyHeader()
+                    .AllowCredentials();
+            });
+        });
+
         return services;
     }
 }

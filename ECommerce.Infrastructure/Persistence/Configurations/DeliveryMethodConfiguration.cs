@@ -33,7 +33,7 @@ public sealed class DeliveryMethodConfiguration : IEntityTypeConfiguration<Deliv
             .HasPrecision(18, 2);
 
         builder.OwnsMany<CurrencyPriceOverride>(
-            "_priceOverrides",
+            d => d.PriceOverrides,
             prices =>
             {
                 prices.ToTable("DeliveryMethodPriceOverrides");
@@ -59,7 +59,7 @@ public sealed class DeliveryMethodConfiguration : IEntityTypeConfiguration<Deliv
                         "[Amount] >= 0"));
             });
 
-        builder.Navigation("_priceOverrides")
+        builder.Navigation(dm => dm.PriceOverrides)
             .UsePropertyAccessMode(PropertyAccessMode.Field);
 
         builder.Property(dm => dm.IsAvailable)

@@ -54,7 +54,7 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
             .HasPrecision(18, 2);
 
         builder.OwnsMany<CurrencyPriceOverride>(
-            "_priceOverrides",
+            p => p.PriceOverrides,
             prices =>
             {
                 prices.ToTable("ProductPriceOverrides");

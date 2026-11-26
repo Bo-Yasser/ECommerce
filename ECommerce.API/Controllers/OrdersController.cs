@@ -191,18 +191,20 @@ public class OrdersController(ISender sender) : ApiControllerBase
     /// <param name="request">
     /// The command containing the information required to create the order.
     /// </param>
+    /// <param name="idempotencyKey">The optional Idempotency-Key request header used to prevent duplicate order creation.
+    /// Reusing the same key for the same user returns the previously created order instead of creating a duplicate.
+    /// </param>
     /// <param name="ct">
     /// A cancellation token to observe while waiting for the task to complete.
     /// </param>
-    /// <returns>
-    /// Returns the newly created order.
-    /// </returns>
-    /// <response code="201">The order was created successfully.</response>
+    /// <returns>The newly created order or the existing order associated with the same idempotency key.</returns>
+    /// <response code="201">The order was created successfully, or an existing order was returned for a repeated idempotency key.</response>
     /// <response code="400">The request is invalid or the order cannot be created.</response>
     /// <response code="401">The user is not authenticated.</response>
     /// <response code="403">The user is not allowed to create an order.</response>
     /// <response code="404">A required resource such as the basket, product, delivery method, or address was not found.</response>
     /// <response code="409">The order could not be created because of a concurrency conflict.</response>
+    /// <response code="500">The exchange-rate service could not provide a required currency conversion rate.</response>
     [HttpPost]
     [Authorize]
     [ProducesResponseType(typeof(ApiResponse<OrderResponse>), StatusCodes.Status201Created)]
@@ -211,6 +213,7 @@ public class OrdersController(ISender sender) : ApiControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<ApiResponse<OrderResponse>>> Create(
         [FromBody] CreateOrderRequest request,
         [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null,

@@ -54,19 +54,21 @@ public class ProductsController(ISender sender) : ApiControllerBase
     /// Gets a product by its Id
     /// </summary>
     /// <param name="id">The unique identifier of the product</param>
-    /// <param name="currency">An optional currency to choose</param>
+    /// <param name="currency">The optional three-letter supported currency code used to display the product price. If omitted, the store's configured default currency is used.</param>
     /// <param name="ct">A CancellationToken used to cancel the request</param>
     /// <returns>
     /// Returns the product details if found, otherwise returns a 404 Not Found response
     /// </returns>
     /// <response code="200">Product was found successfully</response>
-    /// <response code="400">Invalid validation or bad request</response>
+    /// <response code="400">The currency code is invalid or is not supported by the store.</response>
     /// <response code="404">Product was not found</response>
+    /// <response code="500">The exchange-rate service could not provide the required currency conversion rate.</response>
     [HttpGet("{id:guid}")]
     [AllowAnonymous]
     [ProducesResponseType(typeof(ApiResponse<ProductResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<ApiResponse<ProductResponse>>> GetById(
         Guid id,
         [FromQuery] string? currency = null,
@@ -91,9 +93,11 @@ public class ProductsController(ISender sender) : ApiControllerBase
     /// </returns>
     /// <response code="201">Product created successfully</response>
     /// <response code="400">Invalid validation or bad request</response>
-    /// <response code="409">A product with the same name already exists</response>
     /// <response code="401">Unauthorized user</response>
     /// <response code="403">Forbidden. User does not have the required role</response>
+    /// <response code="404">The specified product brand or type was not found.</response>
+    /// <response code="409">A product with the same name or SKU already exists.</response>
+    /// <response code="500">The uploaded image could not be processed or an unexpected error occurred.</response>
     [HttpPost]
     [Authorize(Roles = $"{Roles.Admin},{Roles.SuperAdmin}")]
     [Consumes("multipart/form-data")]
@@ -103,7 +107,9 @@ public class ProductsController(ISender sender) : ApiControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<ApiResponse<Guid>>> Create(
         [FromForm] CreateProductRequest request,
         CancellationToken ct = default)
@@ -158,10 +164,10 @@ public class ProductsController(ISender sender) : ApiControllerBase
     /// </returns>
     /// <response code="200">Product updated successfully</response>
     /// <response code="400">Invalid validation or bad request</response>
-    /// <response code="404">Product was not found</response>
+    /// <response code="404">The product, specified brand, or product type was not found.</response>
     /// <response code="401">Unauthorized user</response>
     /// <response code="403">Forbidden. User does not have the required role</response>
-    /// <response code="409">A conflict occurred, such as a name duplication with another product or a concurrency conflict.</response>
+    /// <response code="409">A conflict occurred, such as a duplicate product name or SKU, or a concurrency conflict.</response>
     [HttpPut("{id:guid}")]
     [Authorize(Roles = $"{Roles.Admin},{Roles.SuperAdmin}")]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status200OK)]
@@ -209,6 +215,7 @@ public class ProductsController(ISender sender) : ApiControllerBase
     /// <response code="404">Product was not found</response>
     /// <response code="401">Unauthorized user</response>
     /// <response code="403">Forbidden. User does not have the required role</response>
+    /// <response code="409">The product has been modified since the supplied row version was retrieved.</response>
     [HttpDelete("{id:guid}")]
     [Authorize(Roles = $"{Roles.Admin},{Roles.SuperAdmin}")]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status200OK)]
@@ -229,6 +236,18 @@ public class ProductsController(ISender sender) : ApiControllerBase
         return Success(ProductMessages.DeletedSuccessfully);
     }
 
+    /// <summary>Replaces the main picture of an existing product.</summary>
+    /// <param name="id">The unique identifier of the product whose main picture will be replaced.</param>
+    /// <param name="request">The multipart form payload containing the new image file and the expected product row version encoded as a Base64 string.</param>
+    /// <param name="ct">A cancellation token to observe while waiting for the operation to complete.</param>
+    /// <returns>An API response containing the updated main picture details and product row version.</returns>
+    /// <response code="200">The main picture was replaced successfully.</response>
+    /// <response code="400">The image file is missing or invalid, or the supplied product row version is missing or malformed.</response>
+    /// <response code="401">The request does not contain a valid access token.</response>
+    /// <response code="403">The authenticated user does not have the required Admin or SuperAdmin role.</response>
+    /// <response code="404">The specified product was not found.</response>
+    /// <response code="409">The product has been modified since the supplied row version was retrieved.</response>
+    /// <response code="500">The uploaded image could not be processed or an unexpected error occurred.</response>
     [HttpPut("{id:guid}/main-picture")]
     [Authorize(Roles = $"{Roles.Admin},{Roles.SuperAdmin}")]
     [Consumes("multipart/form-data")]
@@ -236,10 +255,11 @@ public class ProductsController(ISender sender) : ApiControllerBase
     [RequestFormLimits(MultipartBodyLengthLimit = ImageUploadLimits.MaxFileSizeBytes)]
     [ProducesResponseType(typeof(ApiResponse<ReplaceMainPictureResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<ApiResponse<ReplaceMainPictureResponse>>> ReplaceMainPicture(
         Guid id,
         [FromForm] ReplaceMainPictureRequest request,
@@ -267,10 +287,19 @@ public class ProductsController(ISender sender) : ApiControllerBase
 
         return Success(result.Value, ProductMessages.MainPictureUpdatedSuccessfully);
     }
-    /// <summary>
-    /// Uploads an additional image to the product gallery. The main PictureUrl
-    /// remains a separate product field.
-    /// </summary>
+
+    /// <summary>Uploads an additional image to the product gallery. The main product picture is managed separately.</summary>
+    /// <param name="id">The unique identifier of the product to which the image will be added.</param>
+    /// <param name="request">The multipart form payload containing the image file, its display order, and the expected product row version encoded as a Base64 string.</param>
+    /// <param name="ct">A cancellation token to observe while waiting for the operation to complete.</param>
+    /// <returns>An API response containing the uploaded image details and the updated product row version.</returns>
+    /// <response code="200">The image was uploaded and added to the product gallery successfully.</response>
+    /// <response code="400">The image file is missing or invalid, the display order is invalid, or the row version is missing or malformed.</response>
+    /// <response code="401">The request does not contain a valid access token.</response>
+    /// <response code="403">The authenticated user does not have the required Admin or SuperAdmin role.</response>
+    /// <response code="404">The specified product was not found.</response>
+    /// <response code="409">The product has been modified since the supplied row version was retrieved, the gallery image limit has been reached, or the image or display order already exists.</response>
+    /// <response code="500">The uploaded image could not be processed or an unexpected error occurred.</response>
     [HttpPost("{id:guid}/images")]
     [Authorize(Roles = $"{Roles.Admin},{Roles.SuperAdmin}")]
     [Consumes("multipart/form-data")]
@@ -282,6 +311,7 @@ public class ProductsController(ISender sender) : ApiControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<ApiResponse<AddProductImageResponse>>> AddImage(
         Guid id,
         [FromForm] AddProductImageRequest request,
@@ -311,9 +341,19 @@ public class ProductsController(ISender sender) : ApiControllerBase
         return Success(result.Value, ProductMessages.ImageAddedSuccessfully);
     }
 
-    /// <summary>
-    /// Removes an image from the product gallery and returns the new product row version.
-    /// </summary>
+
+    /// <summary>Removes an image from the product gallery and returns the updated product row version.</summary>
+    /// <param name="id">The unique identifier of the product containing the image.</param>
+    /// <param name="imageId">The unique identifier of the image to remove.</param>
+    /// <param name="request">The payload containing the expected product row version encoded as a Base64 string.</param>
+    /// <param name="ct">A cancellation token to observe while waiting for the operation to complete.</param>
+    /// <returns>An API response containing the updated product row version.</returns>
+    /// <response code="200">The image was removed successfully and the updated product row version was returned.</response>
+    /// <response code="400">The supplied row version is missing or malformed.</response>
+    /// <response code="401">The request does not contain a valid access token.</response>
+    /// <response code="403">The authenticated user does not have the required Admin or SuperAdmin role.</response>
+    /// <response code="404">The specified product or image was not found.</response>
+    /// <response code="409">The product has been modified since the supplied row version was retrieved.</response>
     [HttpDelete("{id:guid}/images/{imageId:guid}")]
     [Authorize(Roles = $"{Roles.Admin},{Roles.SuperAdmin}")]
     [ProducesResponseType(typeof(ApiResponse<RemoveProductImageResponse>), StatusCodes.Status200OK)]

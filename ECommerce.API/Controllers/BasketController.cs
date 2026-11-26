@@ -23,11 +23,16 @@ public class BasketController(ISender sender) : ApiControllerBase
     /// <summary>
     /// Retrieves the shopping basket for the current buyer. Creates a new empty basket if one does not exist.
     /// </summary>
+    /// <param name="currency">The optional three-letter supported currency code used to display basket prices. If omitted, the store's configured default currency is used.</param>
     /// <param name="ct">A cancellation token to observe while waiting for the task to complete.</param>
     /// <returns>The current state of the shopping basket including all items and the total price.</returns>
     /// <response code="200">The basket was retrieved or created successfully.</response>
+    /// <response code="400">The currency code is invalid or is not supported by the store.</response>
+    /// <response code="500">The exchange-rate service could not provide a required currency conversion rate.</response>
     [HttpGet]
     [ProducesResponseType(typeof(ApiResponse<BasketResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<ApiResponse<BasketResponse>>> Get(
         [FromQuery] string? currency = null,
         CancellationToken ct = default)
@@ -49,15 +54,18 @@ public class BasketController(ISender sender) : ApiControllerBase
     /// Adds a specific quantity of a product to the shopping basket. If the product already exists, the quantity is increased.
     /// </summary>
     /// <param name="request">The payload containing the Product Identifier and the Quantity to add.</param>
+    /// <param name="currency">The optional three-letter supported currency code used to display basket prices. If omitted, the store's configured default currency is used.</param>
     /// <param name="ct">A cancellation token to observe while waiting for the task to complete.</param>
     /// <returns>The updated state of the shopping basket after adding the item.</returns>
     /// <response code="200">The item was successfully added to the basket.</response>
-    /// <response code="400">The request payload is invalid (e.g., negative quantity).</response>
+    /// <response code="400">The quantity must be greater than zero, the available stock may be insufficient, the product may be out of stock, or the currency code is invalid or unsupported.</response>
     /// <response code="404">The specified product does not exist in the catalog.</response>
+    /// <response code="500">The exchange-rate service could not provide a required currency conversion rate.</response>
     [HttpPost("items")]
     [ProducesResponseType(typeof(ApiResponse<BasketResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<ApiResponse<BasketResponse>>> AddItem(
         [FromBody] AddBasketItemRequest request,
         [FromQuery] string? currency = null,
@@ -86,15 +94,18 @@ public class BasketController(ISender sender) : ApiControllerBase
     /// </summary>
     /// <param name="productId">The unique identifier of the product currently in the basket.</param>
     /// <param name="request">The payload containing the new exact quantity.</param>
+    /// <param name="currency">The optional three-letter supported currency code used to display basket prices. If omitted, the store's configured default currency is used.</param>
     /// <param name="ct">A cancellation token to observe while waiting for the task to complete.</param>
     /// <returns>The updated state of the shopping basket after adjusting the quantity.</returns>
     /// <response code="200">The item quantity was successfully updated.</response>
-    /// <response code="400">The request payload is invalid (e.g., zero or negative quantity).</response>
-    /// <response code="404">The specified product does not exist or is not present in the current basket.</response>
+    /// <response code="400">The quantity must be greater than zero, must not exceed the available stock, or the currency code is invalid or unsupported.</response>
+    /// <response code="404">The product, basket, or specified basket item was not found.</response>
+    /// <response code="500">The exchange-rate service could not provide a required currency conversion rate.</response>
     [HttpPut("items/{productId:guid}")]
     [ProducesResponseType(typeof(ApiResponse<BasketResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<ApiResponse<BasketResponse>>> UpdateItemQuantity(
         Guid productId,
         [FromBody] UpdateBasketItemQuantityRequest request,
@@ -121,15 +132,18 @@ public class BasketController(ISender sender) : ApiControllerBase
     /// Removes a specific product completely from the shopping basket, regardless of its current quantity.
     /// </summary>
     /// <param name="productId">The unique identifier of the product to remove.</param>
+    /// <param name="currency">The optional three-letter supported currency code used to display basket prices. If omitted, the store's configured default currency is used.</param>
     /// <param name="ct">A cancellation token to observe while waiting for the task to complete.</param>
     /// <returns>The updated state of the shopping basket after removing the item.</returns>
     /// <response code="200">The item was successfully removed from the basket.</response>
-    /// <response code="400">The request payload is invalid.</response>
+    /// <response code="400">The current buyer session is missing or invalid, or the currency code is invalid or unsupported.</response>
     /// <response code="404">The specified product was not found in the current basket.</response>
+    /// <response code="500">The exchange-rate service could not provide a required currency conversion rate.</response>
     [HttpDelete("items/{productId:guid}")]
     [ProducesResponseType(typeof(ApiResponse<BasketResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<ApiResponse<BasketResponse>>> RemoveItem(
         Guid productId,
         [FromQuery] string? currency = null,
@@ -152,11 +166,14 @@ public class BasketController(ISender sender) : ApiControllerBase
     /// <summary>
     /// Empties the shopping basket by removing all items, resetting the total price to zero.
     /// </summary>
+    /// <param name="currency">The optional three-letter supported currency code used to display basket prices. If omitted, the store's configured default currency is used.</param>
     /// <param name="ct">A cancellation token to observe while waiting for the task to complete.</param>
     /// <returns>The updated, empty state of the shopping basket.</returns>
     /// <response code="200">The basket was successfully cleared.</response>
+    /// <response code="400">The currency code is invalid or is not supported by the store.</response>
     [HttpDelete]
     [ProducesResponseType(typeof(ApiResponse<BasketResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<ApiResponse<BasketResponse>>> Clear(
         [FromQuery] string? currency = null,
         CancellationToken ct = default)
@@ -178,12 +195,14 @@ public class BasketController(ISender sender) : ApiControllerBase
     /// <summary>
     /// Merges the contents of a guest (anonymous) basket into the current authenticated user's basket.
     /// </summary>
+    /// <param name="currency">The optional three-letter supported currency code used to display basket prices. If omitted, the store's configured default currency is used.</param>
     /// <param name="ct">A cancellation token to observe while waiting for the task to complete.</param>
-    /// <returns>The updated state of the authenticated user's basket after the merge operation.</returns>
-    /// <response code="200">The anonymous basket was successfully merged into the target basket.</response>
+    /// <returns>The updated authenticated user's basket together with any quantity or availability adjustments applied during the merge.</returns>
+    /// <response code="200">The anonymous basket was merged successfully, including any adjustments applied to match the available stock or quantity limits.</response>
+    /// <response code="400">The current buyer or guest session is invalid, or the currency code is invalid or unsupported.</response>
     /// <response code="401">Unauthorized user</response>
-    /// <response code="400">The merge request cannot be processed due to an invalid basket or buyer state.</response>
-    /// <response code="404">The specified anonymous basket could not be found.</response>
+    /// <response code="404">The anonymous basket was not found or contains no items.</response>
+    /// <response code="500">The exchange-rate service could not provide a required currency conversion rate.</response>
     [HttpPost("merge")]
     [Authorize]
     [ProducesResponseType(typeof(ApiResponse<MergeBasketResponse>), StatusCodes.Status200OK)]

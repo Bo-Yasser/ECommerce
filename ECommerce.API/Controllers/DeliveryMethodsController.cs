@@ -23,13 +23,17 @@ public class DeliveryMethodsController(ISender sender) : ApiControllerBase
     /// <summary>
     /// Retrieves a list of all delivery methods based on the provided filtering criteria.
     /// </summary>
-    /// <param name="request">The query parameters for filtering (e.g., search term, availability) and sorting.</param>
+    /// <param name="request">The query parameters for filtering delivery methods by availability or search term and selecting the optional display currency.</param>
     /// <param name="ct">A cancellation token to observe while waiting for the task to complete.</param>
     /// <returns>An API response containing a read-only list of delivery methods.</returns>
     /// <response code="200">The list of delivery methods was retrieved successfully.</response>
+    /// <response code="400">The currency code is invalid or is not supported by the store.</response>
+    /// <response code="500">The exchange-rate service could not provide the required currency conversion rate.</response>
     [HttpGet]
     [AllowAnonymous]
     [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<DeliveryMethodResponse>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<DeliveryMethodResponse>>>> GetAll(
         [FromQuery] GetDeliveryMethodsQuery request,
         CancellationToken ct = default)
@@ -46,17 +50,19 @@ public class DeliveryMethodsController(ISender sender) : ApiControllerBase
     /// Retrieves a specific delivery method by its unique identifier.
     /// </summary>
     /// <param name="id">The unique identifier of the delivery method.</param>
-    /// <param name="currency">An optional currency to choose</param>
+    /// <param name="currency">The optional three-letter supported currency code used to display the delivery method price. If omitted, the store's configured default currency is used.</param>
     /// <param name="ct">A cancellation token to observe while waiting for the task to complete.</param>
     /// <returns>An API response containing the delivery method details.</returns>
     /// <response code="200">The delivery method was found and retrieved successfully.</response>
-    /// <response code="400">Invalid validation or bad request</response>
+    /// <response code="400">The currency code is invalid or is not supported by the store.</response>
     /// <response code="404">No delivery method was found with the specified Id.</response>
+    /// <response code="500">The exchange-rate service could not provide the required currency conversion rate.</response>
     [HttpGet("{id:guid}")]
     [AllowAnonymous]
     [ProducesResponseType(typeof(ApiResponse<DeliveryMethodResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<ApiResponse<DeliveryMethodResponse>>> GetById(
         Guid id,
         [FromQuery] string? currency = null,

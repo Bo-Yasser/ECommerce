@@ -11,5 +11,5 @@ public sealed class CurrencySettings
     public string DefaultCurrency { get; set; } = "egp";
 
     // The currencies that customers are allowed to select at checkout.
-    public string[] SupportedCurrencies { get; set; } = ["egp"];
+    public string[] SupportedCurrencies { get; set; } = [];
 }

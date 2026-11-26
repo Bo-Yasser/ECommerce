@@ -8,7 +8,9 @@ public sealed class StockByProductIdSpecification : Specification<Stock>
     public StockByProductIdSpecification(Guid productId)
     {
         Query
-            .Where(s => s.ProductId == productId)
+            .Where(s =>
+                s.ProductId == productId &&
+                !s.Product.IsDeleted)
             .AsTracking();
     }
 }

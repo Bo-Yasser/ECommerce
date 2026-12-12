@@ -51,13 +51,18 @@ public sealed class ApiMeta
     public PaginationMeta? Pagination { get; set; }
 }
 
-public sealed class PaginationMeta(int pageNumber, int pageSize, int totalCount)
+public sealed class PaginationMeta(
+    int pageNumber,
+    int pageSize,
+    int totalCount)
 {
     public int PageNumber { get; init; } = pageNumber;
     public int PageSize { get; init; } = pageSize;
     public int TotalCount { get; init; } = totalCount;
 
-    public int TotalPages => (int)Math.Ceiling(totalCount / (double)pageSize);
-    public bool HasPreviousPage => pageNumber > 1;
-    public bool HasNextPage => pageNumber < TotalPages;
+    public int TotalPages =>
+        (int)Math.Ceiling(TotalCount / (double)PageSize);
+
+    public bool HasPreviousPage => PageNumber > 1;
+    public bool HasNextPage => PageNumber < TotalPages;
 }

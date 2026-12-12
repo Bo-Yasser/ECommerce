@@ -24,6 +24,9 @@ public class ApiControllerBase : ControllerBase
 
     protected ActionResult Problem(Result result)
     {
+        var error = result.Error
+            ?? throw new InvalidOperationException("A successful result cannot be converted into an API problem response.");
+
         var statusCode = result.Error.Type switch
         {
             ErrorType.Validation => StatusCodes.Status400BadRequest,

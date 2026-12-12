@@ -26,19 +26,24 @@ public sealed class GetPagedUsersQueryValidator : AbstractValidator<GetPagedUser
 
         RuleFor(query => query)
             .Must(query =>
-                !query.Filters.CreatedFrom.HasValue ||
-                !query.Filters.CreatedTo.HasValue ||
-                query.Filters.CreatedFrom.GetValueOrDefault() <=
-                query.Filters.CreatedTo.GetValueOrDefault())
+            {
+                var filters = query.Filters;
+
+                return filters is null ||
+                    !filters.CreatedFrom.HasValue ||
+                    !filters.CreatedTo.HasValue ||
+                    filters.CreatedFrom.Value <= filters.CreatedTo.Value;
+            })
             .WithErrorCode("Users.CreatedRange.Invalid")
             .WithMessage(
                 "CreatedFrom must be earlier than or equal to CreatedTo.");
 
-        RuleFor(query => query.Filters.Role)
-            .Must(role =>
-                string.IsNullOrWhiteSpace(role) ||
+        RuleFor(query => query.Filters)
+            .Must(filters =>
+                filters is null ||
+                string.IsNullOrWhiteSpace(filters.Role) ||
                 Roles.All.Contains(
-                    role.Trim(),
+                    filters.Role.Trim(),
                     StringComparer.OrdinalIgnoreCase))
             .WithErrorCode("Users.Role.Invalid")
             .WithMessage("Invalid user role.");

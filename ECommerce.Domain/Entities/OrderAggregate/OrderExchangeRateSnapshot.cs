@@ -1,5 +1,6 @@
 ﻿using ECommerce.Domain.Common;
 using ECommerce.Domain.Common.Errors;
+using System.Diagnostics.CodeAnalysis;
 
 namespace ECommerce.Domain.Entities.OrderAggregate;
 
@@ -33,8 +34,8 @@ public sealed class OrderExchangeRateSnapshot
         if (!IsValidCurrencyCode(quoteCurrency))
             return Result<OrderExchangeRateSnapshot>.Failure(OrderErrors.InvalidQuoteCurrency);
 
-        var normalizedBaseCurrency = baseCurrency?.Trim().ToLowerInvariant();
-        var normalizedQuoteCurrency = quoteCurrency?.Trim().ToLowerInvariant();
+        var normalizedBaseCurrency = baseCurrency.Trim().ToLowerInvariant();
+        var normalizedQuoteCurrency = quoteCurrency.Trim().ToLowerInvariant();
 
         if (string.Equals(
             normalizedBaseCurrency,
@@ -70,7 +71,7 @@ public sealed class OrderExchangeRateSnapshot
         return Result<OrderExchangeRateSnapshot>.Success(snapshot);
     }
 
-    private static bool IsValidCurrencyCode(string? currencyCode)
+    private static bool IsValidCurrencyCode([NotNullWhen(true)] string? currencyCode)
     {
         return !string.IsNullOrWhiteSpace(currencyCode)
             && currencyCode.Trim().Length == MaxCurrencyCodeLength

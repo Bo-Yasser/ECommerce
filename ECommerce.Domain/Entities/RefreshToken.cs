@@ -7,7 +7,7 @@ public class RefreshToken : BaseEntity
 {
     public const int MaxTokenHashLength = 64;
     public const int MaxTokenLength = 32;
-    public string TokenHash { get; private set; }
+    public string TokenHash { get; private set; } = null!;
     public DateTimeOffset ExpiresOn { get; private set; }
     public DateTimeOffset? RevokedOn { get; private set; }
 

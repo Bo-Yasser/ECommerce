@@ -262,10 +262,11 @@ public sealed class Product : BaseEntity
         if (string.IsNullOrWhiteSpace(name)) 
             return Result.Failure(ProductErrors.NameRequired);
 
+        name = name.Trim();
         if (name.Length > MaxNameLength) 
             return Result.Failure(ProductErrors.NameLengthExceeded);
 
-        Name = name.Trim();
+        Name = name;
         return Result.Success();
     }
     private Result SetDescription(string description)
@@ -273,10 +274,11 @@ public sealed class Product : BaseEntity
         if (string.IsNullOrWhiteSpace(description)) 
             return Result.Failure(ProductErrors.DescriptionRequired);
 
+        description = description.Trim();
         if (description.Length > MaxDescriptionLength) 
             return Result.Failure(ProductErrors.DescriptionLengthExceeded);
         
-        Description = description.Trim();
+        Description = description;
         return Result.Success();
     }
     private Result SetMainPicture(string pictureUrl, string storageKey)

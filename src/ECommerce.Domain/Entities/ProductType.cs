@@ -36,10 +36,14 @@ public class ProductType : BaseEntity
 
     private Result SetName(string name)
     {
-        if (string.IsNullOrWhiteSpace(name)) return Result.Failure(TypeErrors.NameRequired);
-        if (name.Length > MaxNameLength) return Result.Failure(TypeErrors.NameLengthExceeded);
+        if (string.IsNullOrWhiteSpace(name)) 
+            return Result.Failure(TypeErrors.NameRequired);
 
-        Name = name.Trim();
+        name = name.Trim();
+        if (name.Length > MaxNameLength) 
+            return Result.Failure(TypeErrors.NameLengthExceeded);
+
+        Name = name;
         return Result.Success();
     }
 }

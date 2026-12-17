@@ -37,10 +37,15 @@ public class ProductBrand : BaseEntity
 
     private Result SetName(string name)
     {
-        if (string.IsNullOrWhiteSpace(name)) return Result.Failure(BrandErrors.NameRequired);
-        if (name.Length > MaxNameLength) return Result.Failure(BrandErrors.NameLengthExceeded);
+        if (string.IsNullOrWhiteSpace(name)) 
+            return Result.Failure(BrandErrors.NameRequired);
 
-        Name = name.Trim();
+        name = name.Trim();
+
+        if (name.Length > MaxNameLength) 
+            return Result.Failure(BrandErrors.NameLengthExceeded);
+
+        Name = name;
         return Result.Success();
     }
 

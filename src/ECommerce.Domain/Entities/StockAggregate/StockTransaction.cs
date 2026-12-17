@@ -88,12 +88,12 @@ public sealed class StockTransaction : BaseEntity
     {
         if (string.IsNullOrWhiteSpace(notes)) return Result.Success();
 
+        notes = notes.Trim();
 
         if (notes.Length > MaxNotesLength)
             return Result.Failure(StockTransactionErrors.NotesLengthExceeded);
-        Notes = notes.Trim();
-        return Result.Success();
 
-        
+        Notes = notes;
+        return Result.Success();
     }
 }

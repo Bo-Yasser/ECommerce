@@ -81,10 +81,12 @@ public class BasketItem
     {
         if (string.IsNullOrWhiteSpace(productName)) 
             return Result.Failure(BasketErrors.InvalidProductName);
+
+        productName = productName.Trim();
         if (productName.Length > Product.MaxNameLength) 
             return Result.Failure(BasketErrors.InvalidProductName);
 
-        ProductName = productName.Trim();
+        ProductName = productName;
         return Result.Success();
     }
 
@@ -92,9 +94,12 @@ public class BasketItem
     {
         if (string.IsNullOrWhiteSpace(pictureUrl)) 
             return Result.Failure(BasketErrors.InvalidPictureUrl);
+
+        pictureUrl = pictureUrl.Trim();
         if (pictureUrl.Length > Product.MaxMainPictureUrlLength) 
             return Result.Failure(BasketErrors.InvalidPictureUrl);
-        PictureUrl = pictureUrl.Trim();
+
+        PictureUrl = pictureUrl;
         return Result.Success();
     }
 

@@ -1,7 +1,7 @@
 ﻿using ECommerce.UseCases.Features.Products.Models;
 using ECommerce.UseCases.Specifications;
 using System.Linq.Expressions;
-using ECommerce.Domain.Entities;
+using ECommerce.Domain.Entities.ProductAggregate;
 
 namespace ECommerce.UseCases.Features.Products.Specifications;
 

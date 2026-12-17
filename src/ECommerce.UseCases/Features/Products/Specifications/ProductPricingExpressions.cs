@@ -1,5 +1,5 @@
 ﻿using System.Linq.Expressions;
-using ECommerce.Domain.Entities;
+using ECommerce.Domain.Entities.ProductAggregate;
 using ECommerce.UseCases.Common.Models;
 using ECommerce.UseCases.Features.Products.Responses;
 

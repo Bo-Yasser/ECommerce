@@ -1,4 +1,4 @@
-﻿using ECommerce.Domain.Entities;
+﻿using ECommerce.Domain.Entities.ProductAggregate;
 
 namespace ECommerce.Domain.Common.Errors;
 

@@ -4,7 +4,7 @@ using ECommerce.Domain.Entities.Pricing;
 using ECommerce.Domain.Entities.StockAggregate;
 using System.Text.RegularExpressions;
 
-namespace ECommerce.Domain.Entities;
+namespace ECommerce.Domain.Entities.ProductAggregate;
 
 public sealed class Product : BaseEntity
 {

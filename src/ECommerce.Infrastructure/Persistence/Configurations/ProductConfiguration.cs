@@ -1,5 +1,5 @@
-﻿using ECommerce.Domain.Entities;
-using ECommerce.Domain.Entities.Pricing;
+﻿using ECommerce.Domain.Entities.Pricing;
+using ECommerce.Domain.Entities.ProductAggregate;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 

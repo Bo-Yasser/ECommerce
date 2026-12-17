@@ -2,6 +2,7 @@
 using ECommerce.Domain.Common.Errors;
 using ECommerce.Domain.Entities;
 using ECommerce.Domain.Entities.Pricing;
+using ECommerce.Domain.Entities.ProductAggregate;
 
 namespace ECommerce.UseCases.Common.Utilities;
 

@@ -1,7 +1,7 @@
 ﻿using ECommerce.Domain.Common;
 using ECommerce.Domain.Common.Errors;
 
-namespace ECommerce.Domain.Entities;
+namespace ECommerce.Domain.Entities.ProductAggregate;
 
 public sealed class ProductImage : BaseEntity
 {

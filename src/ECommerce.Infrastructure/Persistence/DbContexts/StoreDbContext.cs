@@ -1,6 +1,7 @@
 ﻿using ECommerce.Domain.Entities;
 using ECommerce.Domain.Entities.OrderAggregate;
 using ECommerce.Domain.Entities.PaymentAggregate;
+using ECommerce.Domain.Entities.ProductAggregate;
 using ECommerce.Domain.Entities.StockAggregate;
 using Microsoft.EntityFrameworkCore;
 

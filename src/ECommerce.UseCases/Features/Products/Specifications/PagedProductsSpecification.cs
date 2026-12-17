@@ -1,4 +1,4 @@
-﻿using ECommerce.Domain.Entities;
+﻿using ECommerce.Domain.Entities.ProductAggregate;
 using ECommerce.UseCases.Features.Products.Enums;
 using ECommerce.UseCases.Features.Products.Models;
 using ECommerce.UseCases.Features.Products.Responses;

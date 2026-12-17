@@ -1,5 +1,6 @@
 ﻿using ECommerce.Domain.Common;
 using ECommerce.Domain.Common.Errors;
+using ECommerce.Domain.Entities.ProductAggregate;
 using ECommerce.Domain.Enums;
 
 namespace ECommerce.Domain.Entities.StockAggregate;

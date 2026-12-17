@@ -1,4 +1,4 @@
-﻿using ECommerce.Domain.Entities;
+﻿using ECommerce.Domain.Entities.ProductAggregate;
 using ECommerce.UseCases.Specifications;
 
 namespace ECommerce.UseCases.Features.ProductTypes.Specifications;

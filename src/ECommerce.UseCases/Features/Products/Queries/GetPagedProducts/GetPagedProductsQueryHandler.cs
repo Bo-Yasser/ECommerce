@@ -1,5 +1,4 @@
 ﻿using ECommerce.Domain.Common;
-using ECommerce.Domain.Entities;
 using ECommerce.Domain.Repositories;
 using ECommerce.UseCases.Common.Interfaces;
 using ECommerce.UseCases.Common.Options;
@@ -9,6 +8,7 @@ using ECommerce.UseCases.Features.Products.Responses;
 using ECommerce.UseCases.Features.Products.Specifications;
 using Microsoft.Extensions.Options;
 using MediatR;
+using ECommerce.Domain.Entities.ProductAggregate;
 
 namespace ECommerce.UseCases.Features.Products.Queries.GetPagedProducts;
 

@@ -144,47 +144,71 @@ public sealed class Product : BaseEntity
 
     public Result<ProductImage> AddImage(
         Guid imageId,
-        string url, 
-        string storageKey, 
+        string url,
+        string storageKey,
         int displayOrder)
     {
+        if (displayOrder < 1)
+            return Result<ProductImage>.Failure(ProductErrors.ImageDisplayOrderInvalid);
+
         if (_images.Count >= MaxGalleryImages)
             return Result<ProductImage>.Failure(ProductErrors.ImageLimitReached);
 
-        var imageResult = ProductImage.Create(imageId, url, storageKey, displayOrder);
+        if (displayOrder > _images.Count + 1)
+            return Result<ProductImage>.Failure(ProductErrors.ImageDisplayOrderOutOfRange);
+
+        var imageResult = ProductImage.Create(
+            imageId,
+            url,
+            storageKey,
+            displayOrder);
+
         if (imageResult.IsFailure)
             return imageResult;
 
-        var image = imageResult.Value;
+        var image = imageResult.Value!;
 
         if (_images.Any(existing =>
+            existing.Id == image.Id ||
             existing.StorageKey == image.StorageKey ||
             existing.Url == image.Url))
         {
             return Result<ProductImage>.Failure(ProductErrors.ImageAlreadyExists);
         }
 
-        if (_images.Any(i => i.DisplayOrder == displayOrder))
-            return Result<ProductImage>.Failure(ProductErrors.ImageDisplayOrderAlreadyUsed);
+        var imagesToShift = _images
+            .Where(existing => existing.DisplayOrder >= displayOrder)
+            .ToList();
+
+        foreach (var existingImage in imagesToShift)
+        {
+            existingImage.SetDisplayOrder(existingImage.DisplayOrder + 1);
+        }
 
         image.SetProductId(Id);
         _images.Add(image);
 
         TouchRelatedData();
-
         return Result<ProductImage>.Success(image);
-
     }
 
     public Result RemoveImage(Guid imageId)
     {
         var image = _images.FirstOrDefault(i => i.Id == imageId);
+
         if (image is null)
             return Result.Failure(ProductErrors.ImageNotFound);
 
-        _images.Remove(image);
-        TouchRelatedData();
+        var removedDisplayOrder = image.DisplayOrder;
 
+        _images.Remove(image);
+
+        foreach (var followingImage in _images.Where(i => i.DisplayOrder > removedDisplayOrder))
+        {
+            followingImage.SetDisplayOrder(followingImage.DisplayOrder - 1);
+        }
+
+        TouchRelatedData();
         return Result.Success();
     }
 
@@ -284,25 +308,25 @@ public sealed class Product : BaseEntity
     private Result SetMainPicture(string pictureUrl, string storageKey)
     {
         if (string.IsNullOrWhiteSpace(pictureUrl)) 
-            return Result.Failure(ProductErrors.PictureUrlRequired);
+            return Result.Failure(ProductErrors.MainPictureUrlRequired);
 
         if (string.IsNullOrWhiteSpace(storageKey))
-            return Result.Failure(ProductErrors.ImageStorageKeyRequired);
+            return Result.Failure(ProductErrors.MainPictureStorageKeyRequired);
 
         var trimmedPictureUrl = pictureUrl.Trim();
         var trimmedStorageKey = storageKey.Trim();
 
 
         if (trimmedPictureUrl.Length > MaxMainPictureUrlLength) 
-            return Result.Failure(ProductErrors.PictureUrlLengthExceeded);
+            return Result.Failure(ProductErrors.MainPictureUrlLengthExceeded);
 
         if (trimmedStorageKey.Length > MaxMainPictureStorageKeyLength)
-            return Result.Failure(ProductErrors.ImageStorageKeyLengthExceeded);
+            return Result.Failure(ProductErrors.MainPictureStorageKeyLengthExceeded);
 
         if (!Uri.TryCreate(trimmedPictureUrl, UriKind.Absolute, out var uri) ||
             (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
         {
-            return Result.Failure(ProductErrors.ImageUrlInvalid);
+            return Result.Failure(ProductErrors.MainPictureUrlInvalid);
         }
 
         MainPictureUrl = trimmedPictureUrl;

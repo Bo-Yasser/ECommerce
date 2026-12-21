@@ -36,6 +36,9 @@ public sealed class AddProductImageCommandHandler(
         if (product.Images.Count >= Product.MaxGalleryImages)
             return Result<AddProductImageResponse>.Failure(ProductErrors.ImageLimitReached);
 
+        if (request.DisplayOrder > product.Images.Count + 1)
+            return Result<AddProductImageResponse>.Failure(ProductErrors.ImageDisplayOrderOutOfRange);
+
         var processingResult = await imageProcessor.ProcessAsync(
             request.Content,
             cancellationToken);

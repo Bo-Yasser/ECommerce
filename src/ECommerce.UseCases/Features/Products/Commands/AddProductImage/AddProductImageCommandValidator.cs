@@ -15,8 +15,8 @@ public sealed class AddProductImageCommandValidator : AbstractValidator<AddProdu
             .WithMessage("Image content must be a readable stream.");
 
         RuleFor(command => command.DisplayOrder)
-            .GreaterThanOrEqualTo(0)
-            .WithMessage("Image display order cannot be negative.");
+            .GreaterThanOrEqualTo(1)
+            .WithMessage("Image display order cannot be less than 1.");
 
         RuleFor(command => command.RowVersion)
             .Cascade(CascadeMode.Stop)

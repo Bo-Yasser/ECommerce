@@ -17,9 +17,6 @@ public static class ProductErrors
     public static readonly Error DescriptionRequired = 
         Error.Validation("Product.DescriptionRequired", "Product Description is required");
     
-    public static readonly Error PictureUrlRequired = 
-        Error.Validation("Product.PictureUrlRequired", "Product Picture Url is required");
-    
     public static readonly Error ProductBrandRequired =
         Error.Validation("Product.ProductBrandRequired", "Product Brand is required");
 
@@ -38,12 +35,23 @@ public static class ProductErrors
     public static readonly Error NameAlreadyExists =
         Error.Conflict("Product.NameAlreadyExists", "Product name already exists");
 
-
     public static readonly Error DescriptionLengthExceeded =
         Error.Validation("Product.DescriptionLengthExceeded", $"Product Description Cannot Exceed {Product.MaxDescriptionLength} characters.");
 
-    public static readonly Error PictureUrlLengthExceeded =
-        Error.Validation("Product.PictureUrlLengthExceeded", $"Product Picture Url Cannot Exceed {Product.MaxMainPictureUrlLength} characters.");
+    public static readonly Error MainPictureUrlInvalid =
+        Error.Validation("Product.MainPictureUrlInvalid", "Product main picture URL must be an absolute HTTP or HTTPS URL.");
+
+    public static readonly Error MainPictureUrlRequired =
+        Error.Validation("Product.MainPictureUrlRequired", "Product main picture URL is required");
+
+    public static readonly Error MainPictureUrlLengthExceeded =
+        Error.Validation("Product.MainPictureUrlLengthExceeded", $"Product main picture URL cannot exceed {Product.MaxMainPictureUrlLength} characters.");
+
+    public static readonly Error MainPictureStorageKeyRequired =
+        Error.Validation("Product.MainPictureStorageKeyRequired", "Product main picture storage key is required.");
+
+    public static readonly Error MainPictureStorageKeyLengthExceeded =
+        Error.Validation("Product.MainPictureStorageKeyLengthExceeded", $"Product main picture storage key cannot exceed {Product.MaxMainPictureStorageKeyLength} characters.");
 
     public static readonly Error SkuRequired =
         Error.Validation("Product.SkuRequired", "Product SKU is required");
@@ -75,8 +83,8 @@ public static class ProductErrors
 
     // ProductImage
 
-    public static readonly Error ImageDisplayOrderNegative =
-        Error.Validation("Product.Image.DisplayOrderNegative", "Product image display order cannot be negative.");
+    public static readonly Error ImageDisplayOrderInvalid =
+        Error.Validation("Product.Image.ImageDisplayOrderInvalid", "Product image display order cannot be less than 1.");
 
     public static readonly Error ImageAlreadyExists =
         Error.Conflict("Product.Image.AlreadyExists", "This image has already been added to the product.");
@@ -87,8 +95,8 @@ public static class ProductErrors
     public static readonly Error ImageNotFound =
         Error.NotFound("Product.Image.NotFound", "Product image not found");
 
-    public static readonly Error ImageDisplayOrderAlreadyUsed =
-        Error.Conflict("Product.Image.ImageDisplayOrderAlreadyUsed", "Product image display order is already used");
+    public static readonly Error ImageDisplayOrderOutOfRange =
+        Error.Validation("Product.Image.DisplayOrderOutOfRange", "Product image display order must be between 1 and the current image count plus one.");
 
     public static readonly Error ImageInvalidId =
         Error.Validation("Product.Image.InvalidId", "Product image Id is invalid");

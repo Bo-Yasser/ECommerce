@@ -15,7 +15,7 @@ public sealed class ProductImage : BaseEntity
 
     private ProductImage() { }
 
-    public static Result<ProductImage> Create(
+    internal static Result<ProductImage> Create(
         Guid id,
         string url,
         string storageKey,
@@ -41,10 +41,10 @@ public sealed class ProductImage : BaseEntity
         return Result<ProductImage>.Success(image);
     }
 
-    public Result SetDisplayOrder(int displayOrder)
+    internal Result SetDisplayOrder(int displayOrder)
     {
-        if (displayOrder < 0)
-            return Result.Failure(ProductErrors.ImageDisplayOrderNegative);
+        if (displayOrder < 1)
+            return Result.Failure(ProductErrors.ImageDisplayOrderInvalid);
 
         DisplayOrder = displayOrder;
         return Result.Success();

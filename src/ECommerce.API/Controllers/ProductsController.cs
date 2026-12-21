@@ -189,7 +189,8 @@ public class ProductsController(ISender sender) : ApiControllerBase
             request.Price,
             request.ProductTypeId,
             request.ProductBrandId,
-            request.RowVersion);
+            request.RowVersion,
+            request.PriceOverrides);
 
         var result = await sender.Send(command, ct);
 

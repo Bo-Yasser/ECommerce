@@ -152,7 +152,8 @@ public class DeliveryMethodsController(ISender sender) : ApiControllerBase
             request.Description,
             request.IsAvailable,
             request.DisplayOrder,
-            request.RowVersion);
+            request.RowVersion,
+            request.PriceOverrides);
 
         var result = await sender.Send(command, ct);
         if (result.IsFailure)

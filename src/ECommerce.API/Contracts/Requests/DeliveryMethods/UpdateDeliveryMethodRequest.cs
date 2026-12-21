@@ -1,4 +1,6 @@
-﻿namespace ECommerce.API.Contracts.Requests.DeliveryMethods;
+﻿using ECommerce.UseCases.Common.Models;
+
+namespace ECommerce.API.Contracts.Requests.DeliveryMethods;
 
 public sealed record UpdateDeliveryMethodRequest(
     string Name,
@@ -7,4 +9,5 @@ public sealed record UpdateDeliveryMethodRequest(
     string? Description,
     bool IsAvailable,
     int DisplayOrder,
-    byte[] RowVersion);
+    byte[] RowVersion,
+    IReadOnlyList<CurrencyPriceInput>? PriceOverrides = null);

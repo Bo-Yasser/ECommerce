@@ -1,4 +1,6 @@
-﻿namespace ECommerce.API.Contracts.Requests.Products;
+﻿using ECommerce.UseCases.Common.Models;
+
+namespace ECommerce.API.Contracts.Requests.Products;
 
 public sealed record UpdateProductRequest(
     string Sku,
@@ -7,4 +9,6 @@ public sealed record UpdateProductRequest(
     decimal Price,
     Guid ProductTypeId,
     Guid ProductBrandId,
-    byte[] RowVersion);
+    byte[] RowVersion,
+    IReadOnlyList<CurrencyPriceInput>? PriceOverrides = null);
+

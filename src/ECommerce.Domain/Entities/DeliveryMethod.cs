@@ -45,7 +45,7 @@ public sealed class DeliveryMethod : BaseEntity
         if (basePriceResult.IsFailure)
             return Result<DeliveryMethod>.Failure(basePriceResult.Error!);
 
-        var priceOverridesResult = deliveryMethod.SetPriceOverrides(priceOverrides);
+        var priceOverridesResult = deliveryMethod.InitializePriceOverrides(priceOverrides);
         if (priceOverridesResult.IsFailure)
             return Result<DeliveryMethod>.Failure(priceOverridesResult.Error!);
 
@@ -80,7 +80,7 @@ public sealed class DeliveryMethod : BaseEntity
         if (basePriceResult.IsFailure)
             return basePriceResult;
 
-        var priceOverridesResult = SetPriceOverrides(priceOverrides);
+        var priceOverridesResult = UpdatePriceOverrides(priceOverrides);
         if (priceOverridesResult.IsFailure)
             return priceOverridesResult;
 
@@ -110,7 +110,7 @@ public sealed class DeliveryMethod : BaseEntity
             ?.Amount;
     }
 
-    private Result SetPriceOverrides(IEnumerable<CurrencyPriceOverride>? requestedPrices)
+    private Result InitializePriceOverrides(IEnumerable<CurrencyPriceOverride>? requestedPrices)
     {
         if (requestedPrices is null)
             return Result.Success();
@@ -125,9 +125,55 @@ public sealed class DeliveryMethod : BaseEntity
         if (duplicateCurrencyExists)
             return Result.Failure(PricingErrors.DuplicateCurrencyPrice);
 
+
+        foreach (var requestedPrice in requested)
+        {
+            var currencyOverrideResult = CurrencyPriceOverride.Create(
+                requestedPrice.CurrencyCode,
+                requestedPrice.Amount);
+
+            if (currencyOverrideResult.IsFailure)
+                return Result.Failure(currencyOverrideResult.Error!);
+
+            _priceOverrides.Add(currencyOverrideResult.Value);
+        }
+        return Result.Success();
+
+    }
+    private Result UpdatePriceOverrides(IEnumerable<CurrencyPriceOverride>? requestedPrices)
+    {
+        if (requestedPrices is null)
+            return Result.Success();
+
+        var requested = requestedPrices.ToList();
+
+        var duplicateCurrencyExists = requested
+            .GroupBy(price => price.CurrencyCode,
+                StringComparer.OrdinalIgnoreCase)
+            .Any(group => group.Count() > 1);
+
+        if (duplicateCurrencyExists)
+            return Result.Failure(PricingErrors.DuplicateCurrencyPrice);
+
+        // Prepare independent instances before modifying the current collection.
+        var requestedCopies = new List<CurrencyPriceOverride>(requested.Count);
+
+        foreach (var requestedPrice in requested)
+        {
+            var copyResult = CurrencyPriceOverride.Create(
+                requestedPrice.CurrencyCode,
+                requestedPrice.Amount);
+
+            if (copyResult.IsFailure)
+                return Result.Failure(copyResult.Error!);
+
+            requestedCopies.Add(copyResult.Value!);
+        }
+
+        // Remove Omitted Overrides, Update Existing Overrides Amount
         foreach (var existing in _priceOverrides.ToList())
         {
-            var replacement = requested.FirstOrDefault(price =>
+            var replacement = requestedCopies.FirstOrDefault(price =>
                 price.CurrencyCode.Equals(
                     existing.CurrencyCode,
                     StringComparison.OrdinalIgnoreCase));
@@ -144,7 +190,8 @@ public sealed class DeliveryMethod : BaseEntity
                 return Result.Failure(updateResult.Error!);
         }
 
-        foreach (var requestedPrice in requested)
+        // Add New Overrides
+        foreach (var requestedPrice in requestedCopies)
         {
             var alreadyExists = _priceOverrides.Any(existing =>
                 existing.CurrencyCode.Equals(

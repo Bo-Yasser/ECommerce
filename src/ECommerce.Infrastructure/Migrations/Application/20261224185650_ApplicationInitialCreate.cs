@@ -52,7 +52,7 @@ namespace ECommerce.Infrastructure.Migrations.Application
                 {
                     table.PrimaryKey("PK_DeliveryMethods", x => x.Id);
                     table.CheckConstraint("CK_DeliveryMethods_BasePriceUsd", "[BasePriceUsd] >= 0");
-                    table.CheckConstraint("CK_DeliveryMethods_DisplayOrder", "[DisplayOrder] >= 0");
+                    table.CheckConstraint("CK_DeliveryMethods_DisplayOrder", "[DisplayOrder] >= 0 AND [DisplayOrder] <= 100");
                 });
 
             migrationBuilder.CreateTable(
@@ -80,7 +80,6 @@ namespace ECommerce.Infrastructure.Migrations.Application
                     DeliveredAtUtc = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true),
                     Carrier = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
                     TrackingNumber = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
-                    PaymentRevision = table.Column<int>(type: "int", nullable: false),
                     IdempotencyKey = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
                     RowVersion = table.Column<byte[]>(type: "rowversion", rowVersion: true, nullable: false),
                     DeliveryMethodEstimatedTime = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),

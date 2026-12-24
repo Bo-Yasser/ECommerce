@@ -13,7 +13,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace ECommerce.Infrastructure.Migrations.Application
 {
     [DbContext(typeof(StoreDbContext))]
-    [Migration("20261125185932_ApplicationInitialCreate")]
+    [Migration("20261224185650_ApplicationInitialCreate")]
     partial class ApplicationInitialCreate
     {
         /// <inheritdoc />
@@ -21,7 +21,7 @@ namespace ECommerce.Infrastructure.Migrations.Application
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.13")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -98,7 +98,7 @@ namespace ECommerce.Infrastructure.Migrations.Application
                         {
                             t.HasCheckConstraint("CK_DeliveryMethods_BasePriceUsd", "[BasePriceUsd] >= 0");
 
-                            t.HasCheckConstraint("CK_DeliveryMethods_DisplayOrder", "[DisplayOrder] >= 0");
+                            t.HasCheckConstraint("CK_DeliveryMethods_DisplayOrder", "[DisplayOrder] >= 0 AND [DisplayOrder] <= 100");
                         });
                 });
 
@@ -147,9 +147,6 @@ namespace ECommerce.Infrastructure.Migrations.Application
 
                     b.Property<DateTimeOffset?>("PaidAtUtc")
                         .HasColumnType("datetimeoffset");
-
-                    b.Property<int>("PaymentRevision")
-                        .HasColumnType("int");
 
                     b.Property<string>("PaymentStatus")
                         .IsRequired()
@@ -447,7 +444,7 @@ namespace ECommerce.Infrastructure.Migrations.Application
                     b.ToTable("ProcessedPaymentEvents", (string)null);
                 });
 
-            modelBuilder.Entity("ECommerce.Domain.Entities.Product", b =>
+            modelBuilder.Entity("ECommerce.Domain.Entities.ProductAggregate.Product", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
@@ -546,46 +543,7 @@ namespace ECommerce.Infrastructure.Migrations.Application
                         });
                 });
 
-            modelBuilder.Entity("ECommerce.Domain.Entities.ProductBrand", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<Guid?>("CreatedById")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<Guid?>("DeletedById")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<bool>("IsDeleted")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bit")
-                        .HasDefaultValue(false);
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<DateTimeOffset?>("UpdatedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<Guid?>("UpdatedById")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Name")
-                        .IsUnique()
-                        .HasFilter("[IsDeleted] = 0");
-
-                    b.ToTable("Brands");
-                });
-
-            modelBuilder.Entity("ECommerce.Domain.Entities.ProductImage", b =>
+            modelBuilder.Entity("ECommerce.Domain.Entities.ProductAggregate.ProductImage", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
@@ -640,6 +598,45 @@ namespace ECommerce.Infrastructure.Migrations.Application
                         {
                             t.HasCheckConstraint("CK_ProductImages_DisplayOrder", "[DisplayOrder] >= 0");
                         });
+                });
+
+            modelBuilder.Entity("ECommerce.Domain.Entities.ProductBrand", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("DeletedById")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("UpdatedById")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.ToTable("Brands");
                 });
 
             modelBuilder.Entity("ECommerce.Domain.Entities.ProductType", b =>
@@ -1023,7 +1020,7 @@ namespace ECommerce.Infrastructure.Migrations.Application
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("ECommerce.Domain.Entities.Product", b =>
+            modelBuilder.Entity("ECommerce.Domain.Entities.ProductAggregate.Product", b =>
                 {
                     b.HasOne("ECommerce.Domain.Entities.ProductBrand", "ProductBrand")
                         .WithMany("Products")
@@ -1068,9 +1065,9 @@ namespace ECommerce.Infrastructure.Migrations.Application
                     b.Navigation("ProductType");
                 });
 
-            modelBuilder.Entity("ECommerce.Domain.Entities.ProductImage", b =>
+            modelBuilder.Entity("ECommerce.Domain.Entities.ProductAggregate.ProductImage", b =>
                 {
-                    b.HasOne("ECommerce.Domain.Entities.Product", null)
+                    b.HasOne("ECommerce.Domain.Entities.ProductAggregate.Product", null)
                         .WithMany("Images")
                         .HasForeignKey("ProductId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -1079,7 +1076,7 @@ namespace ECommerce.Infrastructure.Migrations.Application
 
             modelBuilder.Entity("ECommerce.Domain.Entities.StockAggregate.Stock", b =>
                 {
-                    b.HasOne("ECommerce.Domain.Entities.Product", "Product")
+                    b.HasOne("ECommerce.Domain.Entities.ProductAggregate.Product", "Product")
                         .WithOne("Stock")
                         .HasForeignKey("ECommerce.Domain.Entities.StockAggregate.Stock", "ProductId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -1106,7 +1103,7 @@ namespace ECommerce.Infrastructure.Migrations.Application
                     b.Navigation("PaymentAttempts");
                 });
 
-            modelBuilder.Entity("ECommerce.Domain.Entities.Product", b =>
+            modelBuilder.Entity("ECommerce.Domain.Entities.ProductAggregate.Product", b =>
                 {
                     b.Navigation("Images");
 

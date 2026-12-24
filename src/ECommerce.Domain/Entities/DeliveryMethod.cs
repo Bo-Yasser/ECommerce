@@ -1,4 +1,5 @@
-﻿using ECommerce.Domain.Common;
+﻿
+using ECommerce.Domain.Common;
 using ECommerce.Domain.Common.Errors;
 using ECommerce.Domain.Entities.Pricing;
 
@@ -9,7 +10,10 @@ public sealed class DeliveryMethod : BaseEntity
     public const int MaxNameLength = 100;
     public const int MaxDescriptionLength = 500;
     public const int MaxDeliveryTimeLength = 100;
+    public const int MaxDisplayOrderNumber = 100;
+
     private DeliveryMethod() { }
+
     public string Name { get; private set; } = null!;
     public string? Description { get; private set; }
     public decimal BasePriceUsd { get; private set; }
@@ -33,32 +37,53 @@ public sealed class DeliveryMethod : BaseEntity
         int displayOrder = 0,
         IEnumerable<CurrencyPriceOverride>? priceOverrides = null)
     {
-        if(id == Guid.Empty)
+        if (id == Guid.Empty)
             return Result<DeliveryMethod>.Failure(DeliveryMethodErrors.InvalidId);
-        var deliveryMethod = new DeliveryMethod() { Id = id };
 
-        var nameResult = deliveryMethod.SetName(name);
-        if(nameResult.IsFailure)
+        var nameResult = ValidateName(name);
+        if (nameResult.IsFailure)
             return Result<DeliveryMethod>.Failure(nameResult.Error!);
 
-        var basePriceResult = deliveryMethod.SetBasePrice(basePrice);
+        var basePriceResult = ValidateBasePrice(basePrice);
         if (basePriceResult.IsFailure)
             return Result<DeliveryMethod>.Failure(basePriceResult.Error!);
 
-        var priceOverridesResult = deliveryMethod.InitializePriceOverrides(priceOverrides);
+        List<CurrencyPriceOverride>? requestedCopies = null;
+
+        if (priceOverrides is not null)
+        {
+            var priceOverridesResult = PreparePriceOverrides(priceOverrides);
         if (priceOverridesResult.IsFailure)
             return Result<DeliveryMethod>.Failure(priceOverridesResult.Error!);
 
-        var estimatedDeliveryTimeResult = deliveryMethod.SetEstimatedDeliveryTime(estimatedDeliveryTime);
+            requestedCopies = priceOverridesResult.Value!;
+        }
+
+        var estimatedDeliveryTimeResult = ValidateEstimatedDeliveryTime(estimatedDeliveryTime);
         if (estimatedDeliveryTimeResult.IsFailure)
             return Result<DeliveryMethod>.Failure(estimatedDeliveryTimeResult.Error!);
 
-        var descriptionResult = deliveryMethod.SetDescription(description);
+        var descriptionResult = ValidateDescription(description);
         if (descriptionResult.IsFailure)
             return Result<DeliveryMethod>.Failure(descriptionResult.Error!);
 
-        deliveryMethod.IsAvailable = isAvailable;
-        deliveryMethod.DisplayOrder = displayOrder;
+        var displayOrderResult = ValidateDisplayOrder(displayOrder);
+        if (displayOrderResult.IsFailure)
+            return Result<DeliveryMethod>.Failure(displayOrderResult.Error!);
+
+        var deliveryMethod = new DeliveryMethod
+        {
+            Id = id,
+            Name = nameResult.Value,
+            BasePriceUsd = basePriceResult.Value,
+            EstimatedDeliveryTime = estimatedDeliveryTimeResult.Value,
+            Description = descriptionResult.Value,
+            IsAvailable = isAvailable,
+            DisplayOrder = displayOrder
+        };
+
+        if (requestedCopies is not null)
+            deliveryMethod._priceOverrides.AddRange(requestedCopies);
 
         return Result<DeliveryMethod>.Success(deliveryMethod);
     }
@@ -72,28 +97,46 @@ public sealed class DeliveryMethod : BaseEntity
         int displayOrder = 0,
         IEnumerable<CurrencyPriceOverride>? priceOverrides = null)
     {
-        var nameResult = SetName(name);
+        var nameResult = ValidateName(name);
         if (nameResult.IsFailure)
-            return nameResult;
+            return Result.Failure(nameResult.Error!);
 
-        var basePriceResult = SetBasePrice(basePrice);
+        var basePriceResult = ValidateBasePrice(basePrice);
         if (basePriceResult.IsFailure)
-            return basePriceResult;
+            return Result.Failure(basePriceResult.Error!);
 
-        var priceOverridesResult = UpdatePriceOverrides(priceOverrides);
+        List<CurrencyPriceOverride>? requestedCopies = null;
+
+        if (priceOverrides is not null)
+        {
+            var priceOverridesResult = PreparePriceOverrides(priceOverrides);
         if (priceOverridesResult.IsFailure)
-            return priceOverridesResult;
+                return Result.Failure(priceOverridesResult.Error!);
 
-        var estimatedDeliveryTimeResult = SetEstimatedDeliveryTime(estimatedDeliveryTime);
+            requestedCopies = priceOverridesResult.Value!;
+        }
+
+        var estimatedDeliveryTimeResult = ValidateEstimatedDeliveryTime(estimatedDeliveryTime);
         if (estimatedDeliveryTimeResult.IsFailure)
-            return estimatedDeliveryTimeResult;
+            return Result.Failure(estimatedDeliveryTimeResult.Error!);
 
-        var descriptionResult = SetDescription(description);
+        var descriptionResult = ValidateDescription(description);
         if (descriptionResult.IsFailure)
-            return descriptionResult;
+            return Result.Failure(descriptionResult.Error!);
 
+        var displayOrderResult = ValidateDisplayOrder(displayOrder);
+        if (displayOrderResult.IsFailure)
+            return Result.Failure(displayOrderResult.Error!);
+
+        Name = nameResult.Value;
+        BasePriceUsd = basePriceResult.Value;
+        EstimatedDeliveryTime = estimatedDeliveryTimeResult.Value;
+        Description = descriptionResult.Value;
         IsAvailable = isAvailable;
         DisplayOrder = displayOrder;
+
+        if (requestedCopies is not null)
+            ApplyPriceOverrides(requestedCopies);
 
         TouchRelatedData();
 
@@ -110,41 +153,10 @@ public sealed class DeliveryMethod : BaseEntity
             ?.Amount;
     }
 
-    private Result InitializePriceOverrides(IEnumerable<CurrencyPriceOverride>? requestedPrices)
-    {
-        if (requestedPrices is null)
-            return Result.Success();
+    private void TouchRelatedData() => UpdatedAt = DateTimeOffset.UtcNow;
 
-        var requested = requestedPrices.ToList();
-
-        var duplicateCurrencyExists = requested
-            .GroupBy(price => price.CurrencyCode,
-                StringComparer.OrdinalIgnoreCase)
-            .Any(group => group.Count() > 1);
-
-        if (duplicateCurrencyExists)
-            return Result.Failure(PricingErrors.DuplicateCurrencyPrice);
-
-
-        foreach (var requestedPrice in requested)
+    private static Result<List<CurrencyPriceOverride>> PreparePriceOverrides(IEnumerable<CurrencyPriceOverride> requestedPrices)
         {
-            var currencyOverrideResult = CurrencyPriceOverride.Create(
-                requestedPrice.CurrencyCode,
-                requestedPrice.Amount);
-
-            if (currencyOverrideResult.IsFailure)
-                return Result.Failure(currencyOverrideResult.Error!);
-
-            _priceOverrides.Add(currencyOverrideResult.Value);
-        }
-        return Result.Success();
-
-    }
-    private Result UpdatePriceOverrides(IEnumerable<CurrencyPriceOverride>? requestedPrices)
-    {
-        if (requestedPrices is null)
-            return Result.Success();
-
         var requested = requestedPrices.ToList();
 
         var duplicateCurrencyExists = requested
@@ -153,9 +165,9 @@ public sealed class DeliveryMethod : BaseEntity
             .Any(group => group.Count() > 1);
 
         if (duplicateCurrencyExists)
-            return Result.Failure(PricingErrors.DuplicateCurrencyPrice);
+            return Result<List<CurrencyPriceOverride>>.Failure(PricingErrors.DuplicateCurrencyPrice);
 
-        // Prepare independent instances before modifying the current collection.
+        // Prepare independent instances before applying any changes.
         var requestedCopies = new List<CurrencyPriceOverride>(requested.Count);
 
         foreach (var requestedPrice in requested)
@@ -165,12 +177,17 @@ public sealed class DeliveryMethod : BaseEntity
                 requestedPrice.Amount);
 
             if (copyResult.IsFailure)
-                return Result.Failure(copyResult.Error!);
+                return Result<List<CurrencyPriceOverride>>.Failure(copyResult.Error!);
 
             requestedCopies.Add(copyResult.Value!);
         }
 
-        // Remove Omitted Overrides, Update Existing Overrides Amount
+        return Result<List<CurrencyPriceOverride>>.Success(requestedCopies);
+    }
+
+    private void ApplyPriceOverrides(IReadOnlyList<CurrencyPriceOverride> requestedCopies)
+    {
+        // Remove omitted overrides and update existing amounts
         foreach (var existing in _priceOverrides.ToList())
         {
             var replacement = requestedCopies.FirstOrDefault(price =>
@@ -184,13 +201,10 @@ public sealed class DeliveryMethod : BaseEntity
                 continue;
             }
 
-            var updateResult = existing.UpdateAmount(replacement.Amount);
-
-            if (updateResult.IsFailure)
-                return Result.Failure(updateResult.Error!);
+            _ = existing.UpdateAmount(replacement.Amount);
         }
 
-        // Add New Overrides
+        // Add new overrides
         foreach (var requestedPrice in requestedCopies)
         {
             var alreadyExists = _priceOverrides.Any(existing =>
@@ -201,59 +215,65 @@ public sealed class DeliveryMethod : BaseEntity
             if (!alreadyExists)
                 _priceOverrides.Add(requestedPrice);
         }
-
-        return Result.Success();
     }
-    private Result SetBasePrice(decimal price)
-    {
-        if (price < 0)
-            return Result.Failure(DeliveryMethodErrors.NegativePrice);
 
-        BasePriceUsd = price;
-        return Result.Success();
-    }
-    private Result SetName(string name)
+    private static Result<string> ValidateName(string name)
     {
         var trimmed = name.Trim();
+
         if (string.IsNullOrWhiteSpace(trimmed))
-            return Result.Failure(DeliveryMethodErrors.NameRequired);
+            return Result<string>.Failure(DeliveryMethodErrors.NameRequired);
 
         if (trimmed.Length > MaxNameLength)
-            return Result.Failure(DeliveryMethodErrors.NameLengthExceeded);
+            return Result<string>.Failure(DeliveryMethodErrors.NameLengthExceeded);
 
-        Name = trimmed;
-        return Result.Success();
+        return Result<string>.Success(trimmed);
     }
 
-    private Result SetDescription(string? description)
+    private static Result<decimal> ValidateBasePrice(decimal price)
     {
+        if (price < 0)
+            return Result<decimal>.Failure(DeliveryMethodErrors.NegativePrice);
         if (description is null)
+        return Result<decimal>.Success(price);
+    }
+
+    private static Result<string?> ValidateDescription(string? description)
         {
-            Description = null;
-            return Result.Success();
-        }
+        if (description is null)
+            return Result<string?>.Success(null);
 
         var trimmed = description.Trim();
-        if (trimmed.Length > MaxDescriptionLength)
-            return Result.Failure(DeliveryMethodErrors.DescriptionLengthExceeded);
 
-        Description = trimmed;
-        return Result.Success();
+        if (trimmed.Length > MaxDescriptionLength)
+            return Result<string?>.Failure(DeliveryMethodErrors.DescriptionLengthExceeded);
+
+        return Result<string?>.Success(trimmed);
     }
 
-    private Result SetEstimatedDeliveryTime(string estimatedDeliveryTime)
+    private static Result<string> ValidateEstimatedDeliveryTime(string estimatedDeliveryTime)
     {
         var trimmed = estimatedDeliveryTime.Trim();
+
         if (string.IsNullOrWhiteSpace(trimmed))
-            return Result.Failure(DeliveryMethodErrors.EstimatedDeliveryTimeRequired);
+            return Result<string>.Failure(DeliveryMethodErrors.EstimatedDeliveryTimeRequired);
 
         if (trimmed.Length > MaxDeliveryTimeLength)
-            return Result.Failure(DeliveryMethodErrors.EstimatedDeliveryTimeLengthExceeded);
+            return Result<string>.Failure(DeliveryMethodErrors.EstimatedDeliveryTimeLengthExceeded);
 
-        EstimatedDeliveryTime = trimmed;
-        return Result.Success();
+        return Result<string>.Success(trimmed);
     }
 
-    private void TouchRelatedData() => UpdatedAt = DateTimeOffset.UtcNow;
+    private static Result ValidateDisplayOrder(int displayOrder)
+    {
+        if (displayOrder < 0)
+            return Result.Failure(DeliveryMethodErrors.NegativeDisplayOrder);
+
+        if (displayOrder > MaxDisplayOrderNumber)
+            return Result.Failure(DeliveryMethodErrors.DisplayOrderOutOfRange);
+
+
+        return Result.Success();
+    }
 
 }

@@ -48,4 +48,9 @@ public static class DeliveryMethodErrors
 
     public static readonly Error ConcurrencyConflict =
         Error.Conflict("DeliveryMethod.ConcurrencyConflict", "Delivery Method was updated by another process. Please refresh and try again.");
+
+    public static readonly Error NegativeDisplayOrder =
+         Error.Validation("DeliveryMethod.NegativeDisplayOrder", "Delivery method display order cannot be negative.");
+    public static readonly Error DisplayOrderOutOfRange =
+        Error.Validation("DeliveryMethod.DisplayOrderOutOfRange", $"Delivery method display order must be between 0 and {DeliveryMethod.MaxDisplayOrderNumber}.");
 }

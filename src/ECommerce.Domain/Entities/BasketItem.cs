@@ -39,19 +39,25 @@ public class BasketItem
         if (productId == Guid.Empty) 
             return Result<BasketItem>.Failure(BasketErrors.InvalidProductId);
 
-        var basketItem = new BasketItem() { ProductId = productId };
-
-        var productNameResult = basketItem.SetProductName(productName);
-        if(productNameResult.IsFailure) 
+        var productNameResult = ValidateProductName(productName);
+        if (productNameResult.IsFailure)
             return Result<BasketItem>.Failure(productNameResult.Error!);
 
-        var pictureUrlResult = basketItem.SetPictureUrl(pictureUrl);
-        if(pictureUrlResult.IsFailure)
+        var pictureUrlResult = ValidatePictureUrl(pictureUrl);
+        if (pictureUrlResult.IsFailure)
             return Result<BasketItem>.Failure(pictureUrlResult.Error!);
 
-        var quantityResult = basketItem.SetQuantity(quantity);
-        if(quantityResult.IsFailure)
+        var quantityResult = ValidateQuantity(quantity);
+        if (quantityResult.IsFailure)
             return Result<BasketItem>.Failure(quantityResult.Error!);
+
+        var basketItem = new BasketItem
+        {
+            ProductId = productId,
+            ProductName = productNameResult.Value,
+            PictureUrl = pictureUrlResult.Value,
+            Quantity = quantityResult.Value
+        };
 
         return Result<BasketItem>.Success(basketItem);
     }
@@ -61,54 +67,32 @@ public class BasketItem
         string pictureUrl,
         int quantity)
     {
-        var quantityResult = SetQuantity(quantity);
+        var quantityResult = ValidateQuantity(quantity);
         if (quantityResult.IsFailure)
-            return quantityResult;
+            return Result.Failure(quantityResult.Error!);
 
-        var productNameResult = SetProductName(productName);
+        var productNameResult = ValidateProductName(productName);
         if (productNameResult.IsFailure)
-            return productNameResult;
+            return Result.Failure(productNameResult.Error!);
 
-        var pictureUrlResult = SetPictureUrl(pictureUrl);
+        var pictureUrlResult = ValidatePictureUrl(pictureUrl);
         if (pictureUrlResult.IsFailure)
-            return pictureUrlResult;
+            return Result.Failure(pictureUrlResult.Error!);
 
+        Quantity = quantityResult.Value;
+        ProductName = productNameResult.Value;
+        PictureUrl = pictureUrlResult.Value;
 
-        return Result.Success();
-    }
-
-    private Result SetProductName(string productName)
-    {
-        if (string.IsNullOrWhiteSpace(productName)) 
-            return Result.Failure(BasketErrors.InvalidProductName);
-
-        productName = productName.Trim();
-        if (productName.Length > Product.MaxNameLength) 
-            return Result.Failure(BasketErrors.InvalidProductName);
-
-        ProductName = productName;
-        return Result.Success();
-    }
-
-    private Result SetPictureUrl(string pictureUrl)
-    {
-        if (string.IsNullOrWhiteSpace(pictureUrl)) 
-            return Result.Failure(BasketErrors.InvalidPictureUrl);
-
-        pictureUrl = pictureUrl.Trim();
-        if (pictureUrl.Length > Product.MaxMainPictureUrlLength) 
-            return Result.Failure(BasketErrors.InvalidPictureUrl);
-
-        PictureUrl = pictureUrl;
         return Result.Success();
     }
 
     public Result SetQuantity(int quantity)
     {
-        if (quantity is < MinQuantity or > MaxQuantity) 
-            return Result.Failure(BasketErrors.InvalidQuantity);
+        var quantityResult = ValidateQuantity(quantity);
+        if (quantityResult.IsFailure)
+            return Result.Failure(quantityResult.Error!);
 
-        Quantity = quantity;
+        Quantity = quantityResult.Value;
         return Result.Success();
     }
 
@@ -123,5 +107,40 @@ public class BasketItem
         Quantity += amount;
         return Result.Success();
     }
+
+    private static Result<string> ValidateProductName(string productName)
+    {
+        if (string.IsNullOrWhiteSpace(productName))
+            return Result<string>.Failure(BasketErrors.InvalidProductName);
+
+        var trimmed = productName.Trim();
+
+        if (trimmed.Length > Product.MaxNameLength)
+            return Result<string>.Failure(BasketErrors.InvalidProductName);
+
+        return Result<string>.Success(trimmed);
+    }
+
+    private static Result<string> ValidatePictureUrl(string pictureUrl)
+    {
+        if (string.IsNullOrWhiteSpace(pictureUrl))
+            return Result<string>.Failure(BasketErrors.InvalidPictureUrl);
+
+        var trimmed = pictureUrl.Trim();
+
+        if (trimmed.Length > Product.MaxMainPictureUrlLength)
+            return Result<string>.Failure(BasketErrors.InvalidPictureUrl);
+
+        return Result<string>.Success(trimmed);
+    }
+
+    private static Result<int> ValidateQuantity(int quantity)
+    {
+        if (quantity is < MinQuantity or > MaxQuantity)
+            return Result<int>.Failure(BasketErrors.InvalidQuantity);
+
+        return Result<int>.Success(quantity);
+    }
+
 
 }

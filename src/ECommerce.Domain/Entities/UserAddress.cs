@@ -1,4 +1,5 @@
-﻿using ECommerce.Domain.Common;
+﻿
+using ECommerce.Domain.Common;
 using ECommerce.Domain.Common.Errors;
 
 namespace ECommerce.Domain.Entities;
@@ -38,28 +39,39 @@ public sealed class UserAddress : BaseEntity
         string postalCode,
         bool isDefault = false)
     {
-        var userAddress = new UserAddress();
-
-        var idAndUserIdResult = userAddress.SetIdAndUserId(userId, id);
+        var idAndUserIdResult = ValidateIdAndUserId(userId, id);
         if (idAndUserIdResult.IsFailure)
             return Result<UserAddress>.Failure(idAndUserIdResult.Error!);
 
-        var recipientNameResult = userAddress.SetRecipientName(recipientFirstName, recipientLastName);
+        var recipientNameResult = ValidateRecipientName(recipientFirstName, recipientLastName);
         if (recipientNameResult.IsFailure)
             return Result<UserAddress>.Failure(recipientNameResult.Error!);
 
-        var phoneNumberResult = userAddress.SetPhoneNumber(phoneNumber);
+        var phoneNumberResult = ValidatePhoneNumber(phoneNumber);
         if (phoneNumberResult.IsFailure)
             return Result<UserAddress>.Failure(phoneNumberResult.Error!);
 
-        var locationResult = userAddress.SetLocation(country, city, street, postalCode);
+        var locationResult = ValidateLocation(country, city, street, postalCode);
         if (locationResult.IsFailure)
             return Result<UserAddress>.Failure(locationResult.Error!);
 
-        userAddress.IsDefault = isDefault;
+        var userAddress = new UserAddress
+        {
+            Id = id,
+            UserId = userId,
+            RecipientFirstName = recipientNameResult.Value.FirstName,
+            RecipientLastName = recipientNameResult.Value.LastName,
+            PhoneNumber = phoneNumberResult.Value,
+            Country = locationResult.Value.Country,
+            City = locationResult.Value.City,
+            Street = locationResult.Value.Street,
+            PostalCode = locationResult.Value.PostalCode,
+            IsDefault = isDefault
+        };
 
         return Result<UserAddress>.Success(userAddress);
     }
+
     public Result Update(
         string recipientFirstName,
         string recipientLastName,
@@ -70,63 +82,75 @@ public sealed class UserAddress : BaseEntity
         string postalCode,
         bool isDefault)
     {
-        var recipientNameResult = SetRecipientName(recipientFirstName, recipientLastName);
+        var recipientNameResult = ValidateRecipientName(recipientFirstName, recipientLastName);
         if (recipientNameResult.IsFailure)
             return Result.Failure(recipientNameResult.Error!);
 
-        var phoneNumberResult = SetPhoneNumber(phoneNumber);
+        var phoneNumberResult = ValidatePhoneNumber(phoneNumber);
         if (phoneNumberResult.IsFailure)
             return Result.Failure(phoneNumberResult.Error!);
 
-        var locationResult = SetLocation(country, city, street, postalCode);
+        var locationResult = ValidateLocation(country, city, street, postalCode);
         if (locationResult.IsFailure)
             return Result.Failure(locationResult.Error!);
 
+        RecipientFirstName = recipientNameResult.Value.FirstName;
+        RecipientLastName = recipientNameResult.Value.LastName;
+        PhoneNumber = phoneNumberResult.Value;
+        Country = locationResult.Value.Country;
+        City = locationResult.Value.City;
+        Street = locationResult.Value.Street;
+        PostalCode = locationResult.Value.PostalCode;
         IsDefault = isDefault;
+
         return Result.Success();
     }
 
-
-    private Result SetIdAndUserId(Guid userId, Guid id)
+    private static Result ValidateIdAndUserId(Guid userId, Guid id)
     {
         if (id == Guid.Empty)
-        {
             return Result.Failure(UserAddressErrors.InvalidId);
-        }
 
         if (userId == Guid.Empty)
-        {
             return Result.Failure(UserAddressErrors.InvalidUserId);
-        }
 
-        Id = id;
-        UserId = userId;
         return Result.Success();
     }
-    private Result SetRecipientName(string firstName, string lastName)
+
+    private static Result<(string FirstName, string LastName)> ValidateRecipientName(
+        string firstName,
+        string lastName)
     {
         var trimmedFirstName = firstName.Trim();
         var trimmedLastName = lastName.Trim();
+
         if (string.IsNullOrWhiteSpace(trimmedFirstName) || trimmedFirstName.Length > MaxNameLength ||
             string.IsNullOrWhiteSpace(trimmedLastName) || trimmedLastName.Length > MaxNameLength)
         {
-            return Result.Failure(UserAddressErrors.InvalidName);
+            return Result<(string FirstName, string LastName)>.Failure(UserAddressErrors.InvalidName);
         }
-        RecipientFirstName = trimmedFirstName;
-        RecipientLastName = trimmedLastName;
-        return Result.Success();
+
+        return Result<(string FirstName, string LastName)>.Success(
+            (trimmedFirstName, trimmedLastName));
     }
-    private Result SetPhoneNumber(string phoneNumber)
+
+    private static Result<string> ValidatePhoneNumber(string phoneNumber)
     {
         var trimmedPhoneNumber = phoneNumber.Trim();
+
         if (string.IsNullOrWhiteSpace(trimmedPhoneNumber) || trimmedPhoneNumber.Length > MaxPhoneLength)
         {
-            return Result.Failure(UserAddressErrors.InvalidPhoneNumber);
+            return Result<string>.Failure(UserAddressErrors.InvalidPhoneNumber);
         }
-        PhoneNumber = trimmedPhoneNumber;
-        return Result.Success();
+
+        return Result<string>.Success(trimmedPhoneNumber);
     }
-    private Result SetLocation(string country, string city, string street, string postalCode)
+
+    private static Result<(string Country, string City, string Street, string PostalCode)> ValidateLocation(
+        string country,
+        string city,
+        string street,
+        string postalCode)
     {
         var trimmedCountry = country?.Trim();
         var trimmedCity = city?.Trim();
@@ -137,22 +161,20 @@ public sealed class UserAddress : BaseEntity
             string.IsNullOrWhiteSpace(trimmedCity) || trimmedCity.Length > MaxCityLength ||
             string.IsNullOrWhiteSpace(trimmedStreet) || trimmedStreet.Length > MaxStreetLength)
         {
-            return Result.Failure(UserAddressErrors.InvalidLocation);
+            return Result<(string Country, string City, string Street, string PostalCode)>
+                .Failure(UserAddressErrors.InvalidLocation);
         }
 
         if (string.IsNullOrWhiteSpace(trimmedPostalCode) || trimmedPostalCode.Length > MaxPostalCodeLength)
         {
-            return Result.Failure(UserAddressErrors.InvalidPostalCode);
+            return Result<(string Country, string City, string Street, string PostalCode)>
+                .Failure(UserAddressErrors.InvalidPostalCode);
         }
 
-        Country = trimmedCountry;
-        City = trimmedCity;
-        Street = trimmedStreet;
-        PostalCode = trimmedPostalCode;
-
-        return Result.Success();
+        return Result<(string Country, string City, string Street, string PostalCode)>.Success(
+            (trimmedCountry!, trimmedCity!, trimmedStreet!, trimmedPostalCode!));
     }
+
     public void RemoveDefaultStatus() => IsDefault = false;
     public void SetDefaultStatus() => IsDefault = true;
-
 }

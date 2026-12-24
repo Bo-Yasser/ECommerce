@@ -55,43 +55,55 @@ public sealed class Product : BaseEntity
     {
         if (id == Guid.Empty)
             return Result<Product>.Failure(ProductErrors.InvalidId);
-        var product = new Product() { Id = id };
 
-        var skuResult = product.SetSku(sku);
+        var skuResult = ValidateSku(sku);
         if (skuResult.IsFailure)
             return Result<Product>.Failure(skuResult.Error!);
 
-        var nameResult = product.SetName(name);
+        var nameResult = ValidateName(name);
         if (nameResult.IsFailure)
             return Result<Product>.Failure(nameResult.Error!);
 
-        var descriptionResult = product.SetDescription(description);
+        var descriptionResult = ValidateDescription(description);
         if (descriptionResult.IsFailure)
             return Result<Product>.Failure(descriptionResult.Error!);
 
-        var pictureUrlResult = product.SetMainPicture(mainPictureUrl, mainPictureStorageKey);
-        if (pictureUrlResult.IsFailure)
-            return Result<Product>.Failure(pictureUrlResult.Error!);
+        var pictureResult = ValidateMainPicture(mainPictureUrl, mainPictureStorageKey);
+        if (pictureResult.IsFailure)
+            return Result<Product>.Failure(pictureResult.Error!);
 
-        var basePriceResult = product.SetBasePrice(basePrice);
+        var basePriceResult = ValidateBasePrice(basePrice);
         if (basePriceResult.IsFailure)
             return Result<Product>.Failure(basePriceResult.Error!);
 
-        var priceOverridesResult = product.InitializePriceOverrides(priceOverrides);
+        var priceOverridesResult = PreparePriceOverrides(priceOverrides ?? []);
         if (priceOverridesResult.IsFailure)
             return Result<Product>.Failure(priceOverridesResult.Error!);
 
-        var brandResult = product.SetBrand(productBrandId);
+        var brandResult = ValidateBrand(productBrandId);
         if (brandResult.IsFailure)
             return Result<Product>.Failure(brandResult.Error!);
 
-        var typeResult = product.SetType(productTypeId);
+        var typeResult = ValidateType(productTypeId);
         if (typeResult.IsFailure)
             return Result<Product>.Failure(typeResult.Error!);
 
+        var product = new Product
+        {
+            Id = id,
+            Sku = skuResult.Value,
+            Name = nameResult.Value,
+            Description = descriptionResult.Value,
+            MainPictureUrl = pictureResult.Value.Url,
+            MainPictureStorageKey = pictureResult.Value.StorageKey,
+            BasePriceUsd = basePriceResult.Value,
+            ProductBrandId = brandResult.Value,
+            ProductTypeId = typeResult.Value
+        };
+
+        product._priceOverrides.AddRange(priceOverridesResult.Value!);
 
         return Result<Product>.Success(product);
-
     }
     public Result Update(
         string sku,
@@ -102,33 +114,50 @@ public sealed class Product : BaseEntity
         Guid productTypeId,
         IEnumerable<CurrencyPriceOverride>? priceOverrides = null)
     {
-        var nameResult = SetName(name);
+        var nameResult = ValidateName(name);
         if (nameResult.IsFailure)
-            return nameResult;
+            return Result.Failure(nameResult.Error!);
 
-        var descriptionResult = SetDescription(description);
+        var descriptionResult = ValidateDescription(description);
         if (descriptionResult.IsFailure)
-            return descriptionResult;
+            return Result.Failure(descriptionResult.Error!);
 
-        var skuResult = SetSku(sku);
+        var skuResult = ValidateSku(sku);
         if (skuResult.IsFailure)
-            return skuResult;
+            return Result.Failure(skuResult.Error!);
 
-        var basePriceResult = SetBasePrice(basePrice);
+        var basePriceResult = ValidateBasePrice(basePrice);
         if (basePriceResult.IsFailure)
-            return basePriceResult;
+            return Result.Failure(basePriceResult.Error!);
 
-        var priceOverridesResult = UpdatePriceOverrides(priceOverrides);
+        List<CurrencyPriceOverride>? requestedCopies = null;
+
+        if (priceOverrides is not null)
+        {
+            var priceOverridesResult = PreparePriceOverrides(priceOverrides);
         if (priceOverridesResult.IsFailure)
-            return priceOverridesResult;
+                return Result.Failure(priceOverridesResult.Error!);
 
-        var brandResult = SetBrand(productBrandId);
+            requestedCopies = priceOverridesResult.Value!;
+        }
+
+        var brandResult = ValidateBrand(productBrandId);
         if (brandResult.IsFailure)
-            return brandResult;
+            return Result.Failure(brandResult.Error!);
 
-        var typeResult = SetType(productTypeId);
+        var typeResult = ValidateType(productTypeId);
         if (typeResult.IsFailure)
-            return typeResult;
+            return Result.Failure(typeResult.Error!);
+
+        Name = nameResult.Value;
+        Description = descriptionResult.Value;
+        Sku = skuResult.Value;
+        BasePriceUsd = basePriceResult.Value;
+        ProductBrandId = brandResult.Value;
+        ProductTypeId = typeResult.Value;
+
+        if (requestedCopies is not null)
+            ApplyPriceOverrides(requestedCopies);
 
         TouchRelatedData();
 
@@ -216,62 +245,33 @@ public sealed class Product : BaseEntity
         string mainPictureUrl,
         string mainPictureStorageKey)
     {
-        var pictureResult = SetMainPicture(
+        var pictureResult = ValidateMainPicture(
             mainPictureUrl,
             mainPictureStorageKey);
 
         if (pictureResult.IsFailure)
-            return pictureResult;
+            return Result.Failure(pictureResult.Error!);
 
-        return Result.Success();
-    }
+        MainPictureUrl = pictureResult.Value.Url;
+        MainPictureStorageKey = pictureResult.Value.StorageKey;
 
-    private Result InitializePriceOverrides(IEnumerable<CurrencyPriceOverride>? requestedPrices)
-    {
-        if (requestedPrices is null)
             return Result.Success();
-
-        var requested = requestedPrices.ToList();
-
-        var duplicateCurrencyExists = requested
-            .GroupBy(price => price.CurrencyCode,
-                StringComparer.OrdinalIgnoreCase)
-            .Any(group => group.Count() > 1);
-
-        if (duplicateCurrencyExists)
-            return Result.Failure(PricingErrors.DuplicateCurrencyPrice);
-
-
-        foreach (var requestedPrice in requested)
-        {
-            var currencyOverrideResult = CurrencyPriceOverride.Create(
-                requestedPrice.CurrencyCode,
-                requestedPrice.Amount);
-
-            if (currencyOverrideResult.IsFailure)
-                return Result.Failure(currencyOverrideResult.Error!);
-
-            _priceOverrides.Add(currencyOverrideResult.Value);
         }
-        return Result.Success();
 
-    }
-    private Result UpdatePriceOverrides(IEnumerable<CurrencyPriceOverride>? requestedPrices)
+    private static Result<List<CurrencyPriceOverride>> PreparePriceOverrides(IEnumerable<CurrencyPriceOverride> requestedPrices)
     {
-        if (requestedPrices is null)
-            return Result.Success();
-
         var requested = requestedPrices.ToList();
 
         var duplicateCurrencyExists = requested
-            .GroupBy(price => price.CurrencyCode,
+            .GroupBy(
+                price => price.CurrencyCode,
                 StringComparer.OrdinalIgnoreCase)
             .Any(group => group.Count() > 1);
 
         if (duplicateCurrencyExists)
-            return Result.Failure(PricingErrors.DuplicateCurrencyPrice);
+            return Result<List<CurrencyPriceOverride>>.Failure(PricingErrors.DuplicateCurrencyPrice);
 
-        // Prepare independent instances before modifying the current collection
+        // Prepare independent instances before applying any changes
         var requestedCopies = new List<CurrencyPriceOverride>(requested.Count);
 
         foreach (var requestedPrice in requested)
@@ -281,12 +281,16 @@ public sealed class Product : BaseEntity
                 requestedPrice.Amount);
 
             if (copyResult.IsFailure)
-                return Result.Failure(copyResult.Error!);
+                return Result<List<CurrencyPriceOverride>>.Failure(copyResult.Error!);
 
             requestedCopies.Add(copyResult.Value!);
         }
 
-        // Remove Omitted Overrides, Update Existing Overrides Amount
+        return Result<List<CurrencyPriceOverride>>.Success(requestedCopies);
+    }
+    private void ApplyPriceOverrides(IReadOnlyList<CurrencyPriceOverride> requestedCopies)
+    {
+        // Remove omitted overrides and update existing amounts
         foreach (var existing in _priceOverrides.ToList())
         {
             var replacement = requestedCopies.FirstOrDefault(price =>
@@ -300,13 +304,10 @@ public sealed class Product : BaseEntity
                 continue;
             }
 
-            var updateResult = existing.UpdateAmount(replacement.Amount);
-
-            if (updateResult.IsFailure)
-                return Result.Failure(updateResult.Error!);
+            _ = existing.UpdateAmount(replacement.Amount);
         }
 
-        // Add New Overrides
+        // Add new overrides
         foreach (var requestedPrice in requestedCopies)
         {
             var alreadyExists = _priceOverrides.Any(existing =>
@@ -317,103 +318,98 @@ public sealed class Product : BaseEntity
             if (!alreadyExists)
                 _priceOverrides.Add(requestedPrice);
         }
-
-        return Result.Success();
     }
-    private Result SetBasePrice(decimal price)
+    private static Result<decimal> ValidateBasePrice(decimal price)
     {
         if (price < 0) 
-            return Result.Failure(ProductErrors.NegativePrice);
+            return Result<decimal>.Failure(ProductErrors.NegativePrice);
 
-        BasePriceUsd = price;
-        return Result.Success();
+        return Result<decimal>.Success(price);
     }
-    private Result SetName(string name)
+
+    private static Result<string> ValidateName(string name)
     {
         if (string.IsNullOrWhiteSpace(name)) 
-            return Result.Failure(ProductErrors.NameRequired);
+            return Result<string>.Failure(ProductErrors.NameRequired);
 
         name = name.Trim();
-        if (name.Length > MaxNameLength) 
-            return Result.Failure(ProductErrors.NameLengthExceeded);
 
-        Name = name;
-        return Result.Success();
+        if (name.Length > MaxNameLength) 
+            return Result<string>.Failure(ProductErrors.NameLengthExceeded);
+
+        return Result<string>.Success(name);
     }
-    private Result SetDescription(string description)
+
+    private static Result<string> ValidateDescription(string description)
     {
         if (string.IsNullOrWhiteSpace(description)) 
-            return Result.Failure(ProductErrors.DescriptionRequired);
+            return Result<string>.Failure(ProductErrors.DescriptionRequired);
 
         description = description.Trim();
+
         if (description.Length > MaxDescriptionLength) 
-            return Result.Failure(ProductErrors.DescriptionLengthExceeded);
+            return Result<string>.Failure(ProductErrors.DescriptionLengthExceeded);
         
-        Description = description;
-        return Result.Success();
+        return Result<string>.Success(description);
     }
-    private Result SetMainPicture(string pictureUrl, string storageKey)
+
+    private static Result<(string Url, string StorageKey)> ValidateMainPicture(string pictureUrl,string storageKey)
     {
         if (string.IsNullOrWhiteSpace(pictureUrl)) 
-            return Result.Failure(ProductErrors.MainPictureUrlRequired);
+            return Result<(string Url, string StorageKey)>.Failure(ProductErrors.MainPictureUrlRequired);
 
         if (string.IsNullOrWhiteSpace(storageKey))
-            return Result.Failure(ProductErrors.MainPictureStorageKeyRequired);
+            return Result<(string Url, string StorageKey)>.Failure(ProductErrors.MainPictureStorageKeyRequired);
 
         var trimmedPictureUrl = pictureUrl.Trim();
         var trimmedStorageKey = storageKey.Trim();
 
-
         if (trimmedPictureUrl.Length > MaxMainPictureUrlLength) 
-            return Result.Failure(ProductErrors.MainPictureUrlLengthExceeded);
+            return Result<(string Url, string StorageKey)>.Failure(ProductErrors.MainPictureUrlLengthExceeded);
 
         if (trimmedStorageKey.Length > MaxMainPictureStorageKeyLength)
-            return Result.Failure(ProductErrors.MainPictureStorageKeyLengthExceeded);
+            return Result<(string Url, string StorageKey)>.Failure(ProductErrors.MainPictureStorageKeyLengthExceeded);
 
         if (!Uri.TryCreate(trimmedPictureUrl, UriKind.Absolute, out var uri) ||
             (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
         {
-            return Result.Failure(ProductErrors.MainPictureUrlInvalid);
+            return Result<(string Url, string StorageKey)>.Failure(ProductErrors.MainPictureUrlInvalid);
         }
 
-        MainPictureUrl = trimmedPictureUrl;
-        MainPictureStorageKey = trimmedStorageKey;
-        return Result.Success();
+        return Result<(string Url, string StorageKey)>.Success((trimmedPictureUrl, trimmedStorageKey));
     }
-    private Result SetBrand(Guid productBrandId)
+
+    private static Result<Guid> ValidateBrand(Guid productBrandId)
     {
         if (productBrandId == Guid.Empty) 
-            return Result.Failure(ProductErrors.ProductBrandRequired);
+            return Result<Guid>.Failure(ProductErrors.ProductBrandRequired);
 
-        ProductBrandId = productBrandId;
-        return Result.Success();
+        return Result<Guid>.Success(productBrandId);
     }
-    private Result SetType(Guid productTypeId)
+
+    private static Result<Guid> ValidateType(Guid productTypeId)
     {
         if (productTypeId == Guid.Empty) 
-            return Result.Failure(ProductErrors.ProductTypeRequired);
+            return Result<Guid>.Failure(ProductErrors.ProductTypeRequired);
 
-        ProductTypeId = productTypeId;
-        return Result.Success();
+        return Result<Guid>.Success(productTypeId);
     }
 
-    private Result SetSku(string sku)
+    private static Result<string> ValidateSku(string sku)
     {
         if (string.IsNullOrWhiteSpace(sku))
-            return Result.Failure(ProductErrors.SkuRequired);
+            return Result<string>.Failure(ProductErrors.SkuRequired);
 
         var normalizedSku = sku.Trim().ToUpperInvariant();
 
         if (normalizedSku.Length > MaxSkuLength)
-            return Result.Failure(ProductErrors.SkuLengthExceeded);
+            return Result<string>.Failure(ProductErrors.SkuLengthExceeded);
 
         if (!Regex.IsMatch(normalizedSku, "^[A-Z0-9_-]+$"))
-            return Result.Failure(ProductErrors.SkuInvalidFormat);
+            return Result<string>.Failure(ProductErrors.SkuInvalidFormat);
 
-        Sku = normalizedSku;
-        return Result.Success();
+        return Result<string>.Success(normalizedSku);
     }
-
     private void TouchRelatedData() => UpdatedAt = DateTimeOffset.UtcNow;
 
 }

@@ -1,4 +1,5 @@
-﻿using ECommerce.Domain.Entities.OrderAggregate;
+﻿using ECommerce.Domain.Common;
+using ECommerce.Domain.Entities.OrderAggregate;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -32,15 +33,15 @@ public sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
             .IsRequired();
 
         builder.Property(o => o.SubTotal)
-            .HasPrecision(18, 2)
+            .HasPrecision(MoneyRules.Precision, MoneyRules.Scale)
             .IsRequired();
 
         builder.Property(o => o.ShippingCost)
-            .HasPrecision(18, 2)
+            .HasPrecision(MoneyRules.Precision, MoneyRules.Scale)
             .IsRequired();
 
         builder.Property(o => o.Total)
-            .HasPrecision(18, 2)
+            .HasPrecision(MoneyRules.Precision, MoneyRules.Scale)
             .IsRequired();
 
         builder.Property(o => o.RowVersion)
@@ -69,7 +70,7 @@ public sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
 
             dm.Property(d => d.DeliveryMethodPrice)
                 .HasColumnName("DeliveryMethodPrice")
-                .HasPrecision(18, 2)
+                .HasPrecision(MoneyRules.Precision, MoneyRules.Scale)
                 .IsRequired();
 
             dm.Property(d => d.DeliveryMethodEstimatedTime)

@@ -1,4 +1,5 @@
-﻿using ECommerce.Domain.Entities.OrderAggregate;
+﻿using ECommerce.Domain.Common;
+using ECommerce.Domain.Entities.OrderAggregate;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -27,7 +28,7 @@ public sealed class PaymentAttemptConfiguration
             .HasMaxLength(PaymentAttempt.MaxPaymentReferenceLength);
 
         builder.Property(x => x.Amount)
-            .HasPrecision(18, 2)
+            .HasPrecision(MoneyRules.Precision, MoneyRules.Scale)
             .IsRequired();
 
         builder.Property(x => x.Currency)

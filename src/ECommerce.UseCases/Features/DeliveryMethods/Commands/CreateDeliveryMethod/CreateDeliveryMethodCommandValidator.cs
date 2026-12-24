@@ -1,4 +1,5 @@
-﻿using ECommerce.Domain.Entities;
+﻿using ECommerce.Domain.Common;
+using ECommerce.Domain.Entities;
 using ECommerce.UseCases.Common.Models;
 using ECommerce.UseCases.Common.Validations;
 using FluentValidation;
@@ -15,7 +16,10 @@ public sealed class CreateDeliveryMethodCommandValidator : AbstractValidator<Cre
             .WithMessage($"Delivery method name must not exceed {DeliveryMethod.MaxNameLength} characters.");
 
         RuleFor(dm => dm.Price)
-            .GreaterThanOrEqualTo(0).WithMessage("Price must be greater than or equal to 0.");
+            .GreaterThanOrEqualTo(0)
+            .WithMessage("Price must be greater than or equal to 0.")
+            .Must(MoneyRules.HasValidScale)
+            .WithMessage($"Price must not contain more than {MoneyRules.Scale} decimal places.");
 
         RuleFor(dm => dm.EstimatedDeliveryTime)
             .NotEmpty().WithMessage("Estimated delivery time is required.")

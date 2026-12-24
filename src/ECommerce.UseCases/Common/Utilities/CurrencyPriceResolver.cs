@@ -71,7 +71,7 @@ public static class CurrencyPriceResolver
 
         var convertedPrice = decimal.Round(
             basePriceUsd * exchangeRate,
-            2);
+            MoneyRules.Scale);
 
         return Result<decimal>.Success(convertedPrice);
     }

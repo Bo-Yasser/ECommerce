@@ -135,7 +135,7 @@ public sealed class Product : BaseEntity
         if (priceOverrides is not null)
         {
             var priceOverridesResult = PreparePriceOverrides(priceOverrides);
-        if (priceOverridesResult.IsFailure)
+            if (priceOverridesResult.IsFailure)
                 return Result.Failure(priceOverridesResult.Error!);
 
             requestedCopies = priceOverridesResult.Value!;
@@ -255,8 +255,8 @@ public sealed class Product : BaseEntity
         MainPictureUrl = pictureResult.Value.Url;
         MainPictureStorageKey = pictureResult.Value.StorageKey;
 
-            return Result.Success();
-        }
+        return Result.Success();
+    }
 
     private static Result<List<CurrencyPriceOverride>> PreparePriceOverrides(IEnumerable<CurrencyPriceOverride> requestedPrices)
     {
@@ -321,20 +321,23 @@ public sealed class Product : BaseEntity
     }
     private static Result<decimal> ValidateBasePrice(decimal price)
     {
-        if (price < 0) 
+        if (price < 0)
             return Result<decimal>.Failure(ProductErrors.NegativePrice);
+
+        if (!MoneyRules.HasValidScale(price))
+            return Result<decimal>.Failure(PricingErrors.InvalidAmountScale);
 
         return Result<decimal>.Success(price);
     }
 
     private static Result<string> ValidateName(string name)
     {
-        if (string.IsNullOrWhiteSpace(name)) 
+        if (string.IsNullOrWhiteSpace(name))
             return Result<string>.Failure(ProductErrors.NameRequired);
 
         name = name.Trim();
 
-        if (name.Length > MaxNameLength) 
+        if (name.Length > MaxNameLength)
             return Result<string>.Failure(ProductErrors.NameLengthExceeded);
 
         return Result<string>.Success(name);
@@ -342,20 +345,20 @@ public sealed class Product : BaseEntity
 
     private static Result<string> ValidateDescription(string description)
     {
-        if (string.IsNullOrWhiteSpace(description)) 
+        if (string.IsNullOrWhiteSpace(description))
             return Result<string>.Failure(ProductErrors.DescriptionRequired);
 
         description = description.Trim();
 
-        if (description.Length > MaxDescriptionLength) 
+        if (description.Length > MaxDescriptionLength)
             return Result<string>.Failure(ProductErrors.DescriptionLengthExceeded);
-        
+
         return Result<string>.Success(description);
     }
 
     private static Result<(string Url, string StorageKey)> ValidateMainPicture(string pictureUrl,string storageKey)
     {
-        if (string.IsNullOrWhiteSpace(pictureUrl)) 
+        if (string.IsNullOrWhiteSpace(pictureUrl))
             return Result<(string Url, string StorageKey)>.Failure(ProductErrors.MainPictureUrlRequired);
 
         if (string.IsNullOrWhiteSpace(storageKey))
@@ -364,7 +367,7 @@ public sealed class Product : BaseEntity
         var trimmedPictureUrl = pictureUrl.Trim();
         var trimmedStorageKey = storageKey.Trim();
 
-        if (trimmedPictureUrl.Length > MaxMainPictureUrlLength) 
+        if (trimmedPictureUrl.Length > MaxMainPictureUrlLength)
             return Result<(string Url, string StorageKey)>.Failure(ProductErrors.MainPictureUrlLengthExceeded);
 
         if (trimmedStorageKey.Length > MaxMainPictureStorageKeyLength)
@@ -381,7 +384,7 @@ public sealed class Product : BaseEntity
 
     private static Result<Guid> ValidateBrand(Guid productBrandId)
     {
-        if (productBrandId == Guid.Empty) 
+        if (productBrandId == Guid.Empty)
             return Result<Guid>.Failure(ProductErrors.ProductBrandRequired);
 
         return Result<Guid>.Success(productBrandId);
@@ -389,7 +392,7 @@ public sealed class Product : BaseEntity
 
     private static Result<Guid> ValidateType(Guid productTypeId)
     {
-        if (productTypeId == Guid.Empty) 
+        if (productTypeId == Guid.Empty)
             return Result<Guid>.Failure(ProductErrors.ProductTypeRequired);
 
         return Result<Guid>.Success(productTypeId);

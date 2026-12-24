@@ -1,4 +1,5 @@
-﻿using ECommerce.Domain.Entities.OrderAggregate;
+﻿using ECommerce.Domain.Common;
+using ECommerce.Domain.Entities.OrderAggregate;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -33,7 +34,7 @@ public sealed class OrderItemConfiguration : IEntityTypeConfiguration<OrderItem>
 
             snapshot.Property(p => p.UnitPrice)
                 .HasColumnName("UnitPrice")
-                .HasPrecision(18, 2)
+                .HasPrecision(MoneyRules.Precision, MoneyRules.Scale)
                 .IsRequired();
 
             snapshot.Property(p => p.PictureUrl)

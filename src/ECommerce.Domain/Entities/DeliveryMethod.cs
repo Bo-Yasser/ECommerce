@@ -53,8 +53,8 @@ public sealed class DeliveryMethod : BaseEntity
         if (priceOverrides is not null)
         {
             var priceOverridesResult = PreparePriceOverrides(priceOverrides);
-        if (priceOverridesResult.IsFailure)
-            return Result<DeliveryMethod>.Failure(priceOverridesResult.Error!);
+            if (priceOverridesResult.IsFailure)
+                return Result<DeliveryMethod>.Failure(priceOverridesResult.Error!);
 
             requestedCopies = priceOverridesResult.Value!;
         }
@@ -110,7 +110,7 @@ public sealed class DeliveryMethod : BaseEntity
         if (priceOverrides is not null)
         {
             var priceOverridesResult = PreparePriceOverrides(priceOverrides);
-        if (priceOverridesResult.IsFailure)
+            if (priceOverridesResult.IsFailure)
                 return Result.Failure(priceOverridesResult.Error!);
 
             requestedCopies = priceOverridesResult.Value!;
@@ -156,7 +156,7 @@ public sealed class DeliveryMethod : BaseEntity
     private void TouchRelatedData() => UpdatedAt = DateTimeOffset.UtcNow;
 
     private static Result<List<CurrencyPriceOverride>> PreparePriceOverrides(IEnumerable<CurrencyPriceOverride> requestedPrices)
-        {
+    {
         var requested = requestedPrices.ToList();
 
         var duplicateCurrencyExists = requested
@@ -234,12 +234,15 @@ public sealed class DeliveryMethod : BaseEntity
     {
         if (price < 0)
             return Result<decimal>.Failure(DeliveryMethodErrors.NegativePrice);
-        if (description is null)
+
+        if (!MoneyRules.HasValidScale(price))
+            return Result<decimal>.Failure(PricingErrors.InvalidAmountScale);
+
         return Result<decimal>.Success(price);
     }
 
     private static Result<string?> ValidateDescription(string? description)
-        {
+    {
         if (description is null)
             return Result<string?>.Success(null);
 

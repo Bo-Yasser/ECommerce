@@ -1,4 +1,5 @@
-﻿using ECommerce.Domain.Entities;
+﻿using ECommerce.Domain.Common;
+using ECommerce.Domain.Entities;
 using ECommerce.Domain.Entities.Pricing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -30,7 +31,7 @@ public sealed class DeliveryMethodConfiguration : IEntityTypeConfiguration<Deliv
             .IsRequired();
 
         builder.Property(dm => dm.BasePriceUsd)
-            .HasPrecision(18, 2);
+            .HasPrecision(MoneyRules.Precision, MoneyRules.Scale);
 
         builder.OwnsMany<CurrencyPriceOverride>(
             d => d.PriceOverrides,
@@ -46,7 +47,7 @@ public sealed class DeliveryMethodConfiguration : IEntityTypeConfiguration<Deliv
                     .IsRequired();
 
                 prices.Property(price => price.Amount)
-                    .HasPrecision(18, 2)
+                    .HasPrecision(MoneyRules.Precision, MoneyRules.Scale)
                     .IsRequired();
 
                 prices.HasKey(

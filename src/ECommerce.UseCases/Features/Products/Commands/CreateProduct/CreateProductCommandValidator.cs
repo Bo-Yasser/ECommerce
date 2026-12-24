@@ -1,4 +1,5 @@
-﻿using ECommerce.Domain.Entities.ProductAggregate;
+﻿using ECommerce.Domain.Common;
+using ECommerce.Domain.Entities.ProductAggregate;
 using ECommerce.UseCases.Common.Models;
 using ECommerce.UseCases.Common.Validations;
 using FluentValidation;
@@ -23,7 +24,9 @@ public sealed class CreateProductCommandValidator : AbstractValidator<CreateProd
 
         RuleFor(command => command.BasePriceUsd)
             .GreaterThanOrEqualTo(0)
-            .WithMessage("Price must be greater than or equal to 0.");
+            .WithMessage("Price must be greater than or equal to 0.")
+            .Must(MoneyRules.HasValidScale)
+            .WithMessage($"Price must not contain more than {MoneyRules.Scale} decimal places.");
 
         RuleFor(command => command.MainPictureContent)
             .Must(content => content is { CanRead: true })

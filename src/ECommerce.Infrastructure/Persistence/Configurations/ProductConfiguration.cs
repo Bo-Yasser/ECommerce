@@ -1,4 +1,5 @@
-﻿using ECommerce.Domain.Entities.Pricing;
+﻿using ECommerce.Domain.Common;
+using ECommerce.Domain.Entities.Pricing;
 using ECommerce.Domain.Entities.ProductAggregate;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -51,7 +52,7 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
             .OnDelete(DeleteBehavior.NoAction);
 
         builder.Property(product => product.BasePriceUsd)
-            .HasPrecision(18, 2);
+            .HasPrecision(MoneyRules.Precision, MoneyRules.Scale);
 
         builder.OwnsMany<CurrencyPriceOverride>(
             p => p.PriceOverrides,
@@ -67,7 +68,7 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
                     .IsRequired();
 
                 prices.Property(price => price.Amount)
-                    .HasPrecision(18, 2)
+                    .HasPrecision(MoneyRules.Precision, MoneyRules.Scale)
                     .IsRequired();
 
                 prices.HasKey(

@@ -1,4 +1,5 @@
-﻿using ECommerce.UseCases.Common.Models;
+﻿using ECommerce.Domain.Common;
+using ECommerce.UseCases.Common.Models;
 using ECommerce.UseCases.Common.Options;
 using FluentValidation;
 using Microsoft.Extensions.Options;
@@ -38,9 +39,9 @@ public sealed class CurrencyPriceInputValidator : AbstractValidator<CurrencyPric
         RuleFor(x => x.Amount)
             .GreaterThanOrEqualTo(0m)
             .WithMessage("Price must be greater than or equal to zero.")
+            .Must(MoneyRules.HasValidScale)
+            .WithMessage($"Price must not contain more than {MoneyRules.Scale} decimal places.");
 
-            .Must(amount => decimal.Round(amount, 2) == amount)
-            .WithMessage("Price must not contain more than two decimal places.");
     }
 
     private static bool IsThreeLetterAsciiCode(string? code)

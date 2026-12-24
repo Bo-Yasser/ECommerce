@@ -29,6 +29,9 @@ public sealed class CurrencyPriceOverride
         if (amount < 0)
             return Result<CurrencyPriceOverride>.Failure(PricingErrors.InvalidCurrencyPrice);
 
+        if (!MoneyRules.HasValidScale(amount))
+            return Result<CurrencyPriceOverride>.Failure(PricingErrors.InvalidAmountScale);
+
         return Result<CurrencyPriceOverride>.Success(new CurrencyPriceOverride
         {
             CurrencyCode = currency,
@@ -39,7 +42,10 @@ public sealed class CurrencyPriceOverride
     internal Result UpdateAmount(decimal amount)
     {
         if (amount < 0)
-            return Result.Failure(PricingErrors.InvalidCurrencyPrice);
+            return Result<CurrencyPriceOverride>.Failure(PricingErrors.InvalidCurrencyPrice);
+
+        if (!MoneyRules.HasValidScale(amount))
+            return Result<CurrencyPriceOverride>.Failure(PricingErrors.InvalidAmountScale);
 
         Amount = amount;
         return Result.Success();

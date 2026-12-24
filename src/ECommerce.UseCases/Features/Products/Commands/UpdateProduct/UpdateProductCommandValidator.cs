@@ -1,4 +1,5 @@
-﻿using ECommerce.Domain.Entities.ProductAggregate;
+﻿using ECommerce.Domain.Common;
+using ECommerce.Domain.Entities.ProductAggregate;
 using ECommerce.UseCases.Common.Models;
 using ECommerce.UseCases.Common.Validations;
 using FluentValidation;
@@ -21,7 +22,10 @@ public sealed class UpdateProductCommandValidator : AbstractValidator<UpdateProd
             .MaximumLength(Product.MaxDescriptionLength).WithMessage($"Product description must not exceed {Product.MaxDescriptionLength} characters.");
 
         RuleFor(x => x.BasePriceUsd)
-            .GreaterThanOrEqualTo(0).WithMessage("Price must be greater than or equal to 0.");
+            .GreaterThanOrEqualTo(0)
+            .WithMessage("Price must be greater than or equal to 0.")
+            .Must(MoneyRules.HasValidScale)
+            .WithMessage($"Price must not contain more than {MoneyRules.Scale} decimal places.");
 
         RuleFor(x => x.ProductTypeId)
             .NotEmpty().WithMessage("Product type is required.");

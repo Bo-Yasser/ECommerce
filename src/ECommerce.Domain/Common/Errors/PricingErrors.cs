@@ -1,6 +1,4 @@
-﻿using ECommerce.Domain.Common;
-
-namespace ECommerce.Domain.Common.Errors;
+﻿namespace ECommerce.Domain.Common.Errors;
 
 public static class PricingErrors
 {
@@ -33,4 +31,9 @@ public static class PricingErrors
         Error.Validation(
             "Pricing.DuplicateCurrencyPrice",
             "A currency can have only one explicit price per item.");
+
+    public static readonly Error InvalidAmountScale =
+        Error.Validation(
+            "Pricing.InvalidAmountScale",
+            $"Price must not contain more than {MoneyRules.Scale} decimal places.");
 }

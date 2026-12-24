@@ -54,6 +54,9 @@ public sealed class OrderDeliveryMethod
         if (price < 0)
             return Result.Failure(OrderErrors.OrderDeliveryMethodNegativePrice);
 
+        if (!MoneyRules.HasValidScale(price))
+            return Result<decimal>.Failure(PricingErrors.InvalidAmountScale);
+
         DeliveryMethodPrice = price;
         return Result.Success();
     }

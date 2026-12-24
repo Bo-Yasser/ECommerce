@@ -73,6 +73,9 @@ public sealed class ProductItemOrdered
         if (unitPrice < 0)
             return Result.Failure(OrderErrors.ProductItemNegativePrice);
 
+        if (!MoneyRules.HasValidScale(unitPrice))
+            return Result<decimal>.Failure(PricingErrors.InvalidAmountScale);
+
         UnitPrice = unitPrice;
         return Result.Success();
     }

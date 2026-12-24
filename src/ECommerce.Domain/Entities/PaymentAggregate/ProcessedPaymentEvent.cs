@@ -22,7 +22,7 @@ public sealed class ProcessedPaymentEvent : BaseEntity
     {
     }
 
-    public ProcessedPaymentEvent(
+    private ProcessedPaymentEvent(
         Guid id,
         string provider,
         string eventId,

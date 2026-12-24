@@ -1,7 +1,6 @@
 ﻿using ECommerce.Domain.Common;
 using ECommerce.Domain.Common.Errors;
 using ECommerce.Domain.Enums;
-using System.Net.NetworkInformation;
 
 namespace ECommerce.Domain.Entities.OrderAggregate;
 
@@ -40,7 +39,6 @@ public sealed class Order : BaseEntity
             .OrderByDescending(x => x.AttemptNumber)
             .FirstOrDefault();
 
-    public int PaymentRevision { get; private set; }
     public string? IdempotencyKey { get; private set; }
     public byte[] RowVersion { get; private set; } = [];
 
@@ -198,109 +196,6 @@ public sealed class Order : BaseEntity
         return Result.Success();
     }
 
-    /// <summary>
-    /// Mark the payment as paid. with set PaidAtUtc and PaymentStatus to PaymentStatus.Succeeded
-    /// 1. Must have a matching payment intent id
-    /// 2. Cannot succeed an order with PaymentStatus.Succeeded this is to prevent a race condition where the payment intent is marked as succeeded after it has been marked as succeeded before 
-    ///    also cannot change the PaidAtUtc if it has already been set
-    /// 3. OrderStatus.Cancelled or PaymentStatus.Cancelled cannot be marked as paid
-    /// </summary>
-    public Result MarkAsPaid(
-        Guid paymentAttemptId,
-        string paymentProvider,
-        string paymentReference)
-    {
-        return UpdatePaymentAttempt(
-            paymentAttemptId,
-            paymentProvider,
-            paymentReference,
-            static attempt => attempt.MarkSucceeded());
-    }
-
-
-    /// <summary>
-    /// Mark the payment as processing
-    /// 1. Must have a matching payment intent id
-    /// 2. Cannot process an order with PaymentStatus.Succeeded or PaymentStatus.Cancelled this is to prevent a race condition where the payment intent is marked as failed after it has been marked as succeeded or cancelled
-    /// 3. OrderStatus.Cancelled is idempotent return success if already cancelled this is to prevent a race condition where the payment intent is marked as processing after it has been marked as cancelled
-    /// </summary>
-    public Result MarkPaymentProcessing(
-        Guid paymentAttemptId,
-        string paymentProvider,
-        string paymentReference)
-    {
-        return UpdatePaymentAttempt(
-            paymentAttemptId,
-            paymentProvider,
-            paymentReference,
-            static attempt => attempt.MarkProcessing());
-    }
-
-    /// <summary>
-    /// Mark the payment as failed
-    /// 1. Must have a matching payment intent id
-    /// 2. Cannot fail an order with PaymentStatus.Succeeded or PaymentStatus.Cancelled this is to prevent a race condition where the payment intent is marked as failed after it has been marked as succeeded or cancelled
-    /// 3. OrderStatus.Cancelled is idempotent return success if already cancelled this is to prevent a race condition where the payment intent is marked as failed after it has been marked as cancelled
-    /// </summary>
-    public Result MarkPaymentFailed(
-        Guid paymentAttemptId,
-        string paymentProvider,
-        string paymentReference)
-    {
-        return UpdatePaymentAttempt(
-            paymentAttemptId,
-            paymentProvider,
-            paymentReference,
-            static attempt => attempt.MarkFailed());
-    }
-
-    /// <summary>
-    /// Mark the payment as cancelled
-    /// 1. Must have a matching payment reference id
-    /// 2. Cannot cancel an order with PaymentStatus.Succeeded
-    /// 3. PaymentStatus.Cancelled is idempotent return success if already cancelled
-    /// </summary>
-    public Result MarkPaymentCancelled(
-        Guid paymentAttemptId,
-        string paymentProvider,
-        string paymentReference)
-    {
-        return UpdatePaymentAttempt(
-            paymentAttemptId,
-            paymentProvider,
-            paymentReference,
-            static attempt => attempt.MarkCancelled());
-    }
-
-    public Result MarkPaymentPending(
-        Guid paymentAttemptId,
-        string paymentProvider,
-        string paymentReference)
-    {
-        return UpdatePaymentAttempt(
-            paymentAttemptId,
-            paymentProvider,
-            paymentReference,
-            static attempt => attempt.MarkPending());
-    }
-
-    /// <summary>
-    /// Attach PaymentReference and PaymentProvider when create order before any payments, cannot attach a different PaymentReference or PaymentProvider to an existing order
-    /// </summary>
-    public Result AttachPaymentReference(
-        Guid paymentAttemptId,
-        string paymentReference)
-    {
-        var attempt = _paymentAttempts.FirstOrDefault(x => x.Id == paymentAttemptId);
-
-        if (attempt is null)
-            return Result.Failure(PaymentErrors.PaymentAttemptNotFound);
-
-        TouchPaymentRevision();
-
-        return attempt.AttachPaymentReference(paymentReference);
-    }
-
     public Result<PaymentAttempt> StartPaymentAttempt(string paymentProvider)
     {
         if (OrderStatus == OrderStatus.Cancelled)
@@ -339,9 +234,36 @@ public sealed class Order : BaseEntity
 
         _paymentAttempts.Add(attempt);
         PaymentStatus = PaymentStatus.Pending;
-        TouchPaymentRevision();
+        TouchRelatedData();
 
         return Result<PaymentAttempt>.Success(attempt);
+    }
+
+
+    public Result ApplyPaymentUpdate(
+        Guid paymentAttemptId,
+        string paymentProvider,
+        string paymentReference,
+        PaymentStatus? targetStatus)
+    {
+        var attempt = _paymentAttempts.FirstOrDefault(x => x.Id == paymentAttemptId);
+
+        if (attempt is null)
+            return Result.Failure(PaymentErrors.PaymentAttemptNotFound);
+
+        var updateResult = attempt.ApplyPaymentUpdate(
+            paymentProvider,
+            paymentReference,
+            targetStatus);
+
+        if (updateResult.IsFailure)
+            return updateResult;
+
+        SynchronizePaymentStatus(attempt);
+
+        TouchRelatedData();
+
+        return Result.Success();
     }
 
 
@@ -363,37 +285,6 @@ public sealed class Order : BaseEntity
 
         return Result.Success();
     }
-
-    private Result UpdatePaymentAttempt(
-        Guid paymentAttemptId,
-        string paymentProvider,
-        string paymentReference,
-        Func<PaymentAttempt, Result> updateStatus)
-    {
-        var attempt = _paymentAttempts.FirstOrDefault(x => x.Id == paymentAttemptId);
-
-        if (attempt is null)
-            return Result.Failure(PaymentErrors.PaymentAttemptNotFound);
-
-        var matchingResult = attempt.EnsureMatchesPayment(
-            paymentProvider,
-            paymentReference);
-
-        if (matchingResult.IsFailure)
-            return Result.Failure(matchingResult.Error!);
-
-        var updateResult = updateStatus(attempt);
-
-        if (updateResult.IsFailure)
-            return Result.Failure(updateResult.Error!);
-
-        SynchronizePaymentStatus(attempt);
-        TouchPaymentRevision();
-
-        return Result.Success();
-    }
-
-
     private void SynchronizePaymentStatus(PaymentAttempt attempt)
     {
         // A successful payment from any attempt means the order has been paid
@@ -431,7 +322,14 @@ public sealed class Order : BaseEntity
 
         return Result.Success();
     }
+    private void CalculateTotals()
+    {
+        SubTotal = _items.Sum(item => item.LineTotal);
+        Total = SubTotal + ShippingCost;
+    }
+    private void TouchRelatedData() => UpdatedAt = DateTimeOffset.UtcNow;
 
+    // Private Setter Methods
 
     private Result SetIdAndUserId(Guid id, Guid userId)
     {
@@ -480,11 +378,6 @@ public sealed class Order : BaseEntity
         ShippingAddress = shippingAddressResult.Value;
         return Result.Success();
     }
-    private void CalculateTotals()
-    {
-        SubTotal = _items.Sum(item => item.LineTotal);
-        Total = SubTotal + ShippingCost;
-    }
 
     private Result SetCurrency(string currency)
     {
@@ -527,7 +420,6 @@ public sealed class Order : BaseEntity
 
         return Result.Success();
     }
-    private void TouchPaymentRevision() => PaymentRevision++;
 
     private Result SetShipmentDetails(string carrier, string trackingNumber)
     {

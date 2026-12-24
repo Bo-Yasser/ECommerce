@@ -1,6 +1,7 @@
 ﻿using ECommerce.Domain.Common;
 using ECommerce.Domain.Common.Errors;
 using ECommerce.Domain.Entities.OrderAggregate;
+using ECommerce.Domain.Enums;
 using ECommerce.UseCases.Common.Enums;
 using ECommerce.UseCases.Common.Interfaces;
 using ECommerce.UseCases.Common.Models;
@@ -25,48 +26,32 @@ public static class PaymentsHelper
         if (validationResult.IsFailure)
             return Result.Failure(validationResult.Error!);
 
-        var attachResult = order.AttachPaymentReference(
-            attempt.Id,
-            payment.PaymentReference);
-
-        if (attachResult.IsFailure)
-            return Result.Failure(attachResult.Error!);
-
-        return payment.Status switch
+        PaymentStatus? targetStatus = payment.Status switch
         {
             PaymentGatewayStatus.Pending or
-            PaymentGatewayStatus.RequiresCustomerAction =>
-                order.MarkPaymentPending(
-                    attempt.Id,
-                    attempt.PaymentProvider,
-                    payment.PaymentReference),
+            PaymentGatewayStatus.RequiresCustomerAction
+                => PaymentStatus.Pending,
 
-            PaymentGatewayStatus.Processing =>
-                order.MarkPaymentProcessing(
-                    attempt.Id,
-                    attempt.PaymentProvider,
-                    payment.PaymentReference),
+            PaymentGatewayStatus.Processing
+                => PaymentStatus.Processing,
 
-            PaymentGatewayStatus.Succeeded =>
-                order.MarkAsPaid(
-                    attempt.Id,
-                    attempt.PaymentProvider,
-                    payment.PaymentReference),
+            PaymentGatewayStatus.Succeeded
+                => PaymentStatus.Succeeded,
 
-            PaymentGatewayStatus.Failed =>
-                order.MarkPaymentFailed(
-                    attempt.Id,
-                    attempt.PaymentProvider,
-                    payment.PaymentReference),
+            PaymentGatewayStatus.Failed
+                => PaymentStatus.Failed,
 
-            PaymentGatewayStatus.Cancelled =>
-                order.MarkPaymentCancelled(
-                    attempt.Id,
-                    attempt.PaymentProvider,
-                    payment.PaymentReference),
+            PaymentGatewayStatus.Cancelled
+                => PaymentStatus.Cancelled,
 
-            _ => Result.Failure(PaymentErrors.UnknownGatewayStatus)
+            _ => null
         };
+
+        return order.ApplyPaymentUpdate(
+            attempt.Id,
+            attempt.PaymentProvider,
+            payment.PaymentReference,
+            targetStatus);
     }
 
     // 1. If PaymentAttempt.PaymentReference not null, Get the PaymentGateway session 

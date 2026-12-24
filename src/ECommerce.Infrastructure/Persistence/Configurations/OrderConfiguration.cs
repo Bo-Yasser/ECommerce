@@ -54,9 +54,6 @@ public sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
             .HasMaxLength(Order.MaxIdempotencyKeyLength)
             .IsRequired(false);
 
-        builder.Property(o => o.PaymentRevision)
-            .IsRequired();
-
         builder.Property(o => o.Carrier)
             .HasMaxLength(Order.MaxCarrierLength);
 

@@ -1,5 +1,4 @@
-﻿
-using ECommerce.Domain.Common;
+﻿using ECommerce.Domain.Common;
 using ECommerce.Domain.Common.Errors;
 using ECommerce.Domain.Enums;
 
@@ -89,36 +88,101 @@ public sealed class PaymentAttempt : BaseEntity
                 currencyResult.Value));
     }
 
-    internal Result AttachPaymentReference(string paymentReference)
+    internal Result ApplyPaymentUpdate(
+        string paymentProvider,
+        string paymentReference,
+        PaymentStatus? targetStatus)
+    {
+        var referenceResult = ValidatePaymentReference(paymentReference);
+
+        if (referenceResult.IsFailure)
+            return Result.Failure(referenceResult.Error!);
+
+        if (targetStatus is null)
+            return Result.Failure(PaymentErrors.UnknownGatewayStatus);
+
+        var providerResult = ValidatePaymentProvider(paymentProvider);
+
+        if (providerResult.IsFailure)
+            return providerResult;
+
+        var transitionResult = ValidateStatusTransition(targetStatus.Value);
+
+        if (transitionResult.IsFailure)
+            return transitionResult;
+
+        if (PaymentReference is null)
+            PaymentReference = referenceResult.Value;
+
+        if (!(IsTerminal && Status == targetStatus.Value))
+            SetStatus(targetStatus.Value);
+
+        return Result.Success();
+    }
+    private Result ValidateStatusTransition(PaymentStatus targetStatus)
+    {
+        // (Succeeded, Canclled, Failed) CANNOT BE (Pending, Processing)
+        if (targetStatus is PaymentStatus.Pending or PaymentStatus.Processing)
+        {
+            if (IsTerminal)
+                return Result.Failure(PaymentErrors.InvalidAttemptState);
+
+            return Result.Success();
+        }
+
+        if (targetStatus == PaymentStatus.Succeeded)
+            return Result.Success();
+
+        if (targetStatus == PaymentStatus.Failed)
+        {
+            if (Status is PaymentStatus.Succeeded or PaymentStatus.Cancelled)
+                return Result.Failure(PaymentErrors.InvalidAttemptState);
+
+            return Result.Success();
+        }
+
+        if (targetStatus == PaymentStatus.Cancelled)
+        {
+            if (Status == PaymentStatus.Cancelled)
+                return Result.Success();
+
+            if (IsTerminal)
+                return Result.Failure(PaymentErrors.InvalidAttemptState);
+
+            return Result.Success();
+        }
+
+        return Result.Failure(PaymentErrors.InvalidAttemptState);
+    }
+
+    private Result<string> ValidatePaymentReference(string paymentReference)
     {
         var referenceResult = NormalizeReference(paymentReference);
 
         if (referenceResult.IsFailure)
-            return Result.Failure(referenceResult.Error!);
+            return Result<string>.Failure(referenceResult.Error!);
 
         var normalizedReference = referenceResult.Value;
 
         if (PaymentReference is not null)
         {
-            return string.Equals(
+            if (!string.Equals(
                 PaymentReference,
                 normalizedReference,
-                StringComparison.Ordinal)
-                ? Result.Success()
-                : Result.Failure(PaymentErrors.ReferenceMismatch);
+                StringComparison.Ordinal))
+            {
+                return Result<string>.Failure(PaymentErrors.ReferenceMismatch);
+            }
+
+            return Result<string>.Success(normalizedReference);
         }
 
         if (Status is PaymentStatus.Succeeded or PaymentStatus.Cancelled)
-            return Result.Failure(PaymentErrors.InvalidAttemptState);
+            return Result<string>.Failure(PaymentErrors.InvalidAttemptState);
 
-        PaymentReference = normalizedReference;
-
-        return Result.Success();
+        return Result<string>.Success(normalizedReference);
     }
-
-    internal Result EnsureMatchesPayment(
-        string paymentProvider,
-        string paymentReference)
+    private Result ValidatePaymentProvider(string paymentProvider)
     {
         var providerResult = NormalizeProvider(paymentProvider);
 
@@ -126,82 +190,12 @@ public sealed class PaymentAttempt : BaseEntity
             return Result.Failure(providerResult.Error!);
 
         if (!string.Equals(
-                PaymentProvider,
-                providerResult.Value,
-                StringComparison.Ordinal))
+            PaymentProvider,
+            providerResult.Value,
+            StringComparison.Ordinal))
         {
             return Result.Failure(PaymentErrors.ProviderMismatch);
         }
-
-        var referenceResult = NormalizeReference(paymentReference);
-
-        if (referenceResult.IsFailure)
-            return Result.Failure(referenceResult.Error!);
-
-        if (PaymentReference is null ||
-            !string.Equals(
-                PaymentReference,
-                referenceResult.Value,
-                StringComparison.Ordinal))
-        {
-            return Result.Failure(PaymentErrors.ReferenceMismatch);
-        }
-
-        return Result.Success();
-    }
-
-    internal Result MarkPending()
-    {
-        if (IsTerminal)
-            return Result.Failure(PaymentErrors.InvalidAttemptState);
-
-        SetStatus(PaymentStatus.Pending);
-
-        return Result.Success();
-    }
-
-    internal Result MarkProcessing()
-    {
-        if (IsTerminal)
-            return Result.Failure(PaymentErrors.InvalidAttemptState);
-
-        SetStatus(PaymentStatus.Processing);
-
-        return Result.Success();
-    }
-
-    internal Result MarkSucceeded()
-    {
-        if (Status == PaymentStatus.Succeeded)
-            return Result.Success();
-
-        SetStatus(PaymentStatus.Succeeded);
-
-        return Result.Success();
-    }
-
-    internal Result MarkFailed()
-    {
-        if (Status == PaymentStatus.Failed)
-            return Result.Success();
-
-        if (Status is PaymentStatus.Succeeded or PaymentStatus.Cancelled)
-            return Result.Failure(PaymentErrors.InvalidAttemptState);
-
-        SetStatus(PaymentStatus.Failed);
-
-        return Result.Success();
-    }
-
-    internal Result MarkCancelled()
-    {
-        if (Status == PaymentStatus.Cancelled)
-            return Result.Success();
-
-        if (IsTerminal)
-            return Result.Failure(PaymentErrors.InvalidAttemptState);
-
-        SetStatus(PaymentStatus.Cancelled);
 
         return Result.Success();
     }

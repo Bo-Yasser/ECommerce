@@ -30,7 +30,8 @@ public sealed class UpdateDeliveryMethodCommandValidator : AbstractValidator<Upd
             .When(dm => !string.IsNullOrWhiteSpace(dm.Description));
 
         RuleFor(dm => dm.DisplayOrder)
-            .GreaterThanOrEqualTo(0).WithMessage("Display order must be a non-negative integer.");
+            .InclusiveBetween(0, DeliveryMethod.MaxDisplayOrderNumber)
+            .WithMessage($"Display order must be between 0 and {DeliveryMethod.MaxDisplayOrderNumber}.");
 
         RuleFor(x => x.RowVersion)
             .NotEmpty().WithMessage("Row Version is required and cannot be empty.");

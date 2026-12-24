@@ -12,7 +12,7 @@ public sealed class DeliveryMethodConfiguration : IEntityTypeConfiguration<Deliv
         builder.ToTable("DeliveryMethods", t =>
         {
             t.HasCheckConstraint("CK_DeliveryMethods_BasePriceUsd", "[BasePriceUsd] >= 0");
-            t.HasCheckConstraint("CK_DeliveryMethods_DisplayOrder", "[DisplayOrder] >= 0");
+            t.HasCheckConstraint("CK_DeliveryMethods_DisplayOrder", $"[DisplayOrder] >= 0 AND [DisplayOrder] <= {DeliveryMethod.MaxDisplayOrderNumber}");
         });
 
         BaseEntityConfiguration.Configure(builder);

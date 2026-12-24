@@ -28,7 +28,8 @@ public sealed class CreateDeliveryMethodCommandValidator : AbstractValidator<Cre
             .When(dm => !string.IsNullOrWhiteSpace(dm.Description));
 
         RuleFor(dm => dm.DisplayOrder)
-            .GreaterThanOrEqualTo(0).WithMessage("Display order must be a non-negative integer.");
+            .InclusiveBetween(0, DeliveryMethod.MaxDisplayOrderNumber)
+            .WithMessage($"Display order must be between 0 and {DeliveryMethod.MaxDisplayOrderNumber}.");
 
         RuleFor(x => x.PriceOverrides)
             .Must(CurrencyPriceOverridesValidation.ContainsNoNullItems)

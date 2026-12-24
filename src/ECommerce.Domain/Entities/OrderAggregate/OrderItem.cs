@@ -63,6 +63,9 @@ public sealed class OrderItem : BaseEntity
         if (quantity <= 0)
             return Result.Failure(OrderErrors.OrderItemInvalidQuantity);
 
+        if (quantity > int.MaxValue - Quantity)
+            return Result.Failure(OrderErrors.OrderItemInvalidQuantity);
+
         Quantity += quantity;
         return Result.Success();
     }

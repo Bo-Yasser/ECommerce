@@ -33,6 +33,7 @@ public sealed class CurrencySettingsValidator
                 IsCurrencyCode(settings.DefaultCurrency) &&
                 settings.SupportedCurrencies is not null &&
                 settings.SupportedCurrencies.Any(currency =>
+                    !string.IsNullOrWhiteSpace(currency) &&
                     string.Equals(
                         currency.Trim(),
                         settings.DefaultCurrency.Trim(),

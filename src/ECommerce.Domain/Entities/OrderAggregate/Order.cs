@@ -58,7 +58,6 @@ public sealed class Order : BaseEntity
         {
             OrderStatus = OrderStatus.Pending,
             PaymentStatus = PaymentStatus.Pending,
-            IdempotencyKey = string.IsNullOrWhiteSpace(idempotencyKey) ? null : idempotencyKey.Trim(),
         };
 
         var idsResult = order.SetIdAndUserId(id, userId);
@@ -80,6 +79,10 @@ public sealed class Order : BaseEntity
         var exchangeRateResult = order.SetExchangeRateSnapshot(exchangeRateSnapshot);
         if (exchangeRateResult.IsFailure)
             return Result<Order>.Failure(exchangeRateResult.Error!);
+
+        var idempotencyKeyResult = order.SetIdempotencyKey(idempotencyKey);
+        if (idempotencyKeyResult.IsFailure)
+            return Result<Order>.Failure(idempotencyKeyResult.Error!);
 
         return Result<Order>.Success(order);
     }
@@ -439,6 +442,24 @@ public sealed class Order : BaseEntity
 
         Carrier = trimmedCarrier;
         TrackingNumber = trimmedTrackingNumber;
+        return Result.Success();
+    }
+
+
+    private Result SetIdempotencyKey(string? idempotencyKey)
+    {
+        if (string.IsNullOrWhiteSpace(idempotencyKey))
+        {
+            IdempotencyKey = null;
+            return Result.Success();
+        }
+
+        idempotencyKey = idempotencyKey.Trim();
+
+        if (idempotencyKey.Length > MaxIdempotencyKeyLength)
+            return Result.Failure(OrderErrors.IdempotencyKeyLengthExceeded);
+
+        IdempotencyKey = idempotencyKey;
         return Result.Success();
     }
 

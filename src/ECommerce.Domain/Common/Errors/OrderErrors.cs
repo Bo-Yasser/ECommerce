@@ -74,6 +74,9 @@ public static class OrderErrors
     public static readonly Error TrackingNumberLengthExceeded =
         Error.Validation("Order.Shipment.TrackingNumberLengthExceeded", $"The tracking number cannot exceed {Order.MaxTrackingNumberLength} characters.");
 
+    public static readonly Error IdempotencyKeyLengthExceeded =
+        Error.Validation("Order.IdempotencyKeyLengthExceeded", $"Idempotency Key cannot exceed {Order.MaxIdempotencyKeyLength} characters.");
+
     // OrderItem
     public static readonly Error OrderItemInvalidId =
         Error.Validation("Order.OrderItem.InvalidId", "Order Item Id is invalid");

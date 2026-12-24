@@ -9,7 +9,7 @@ public sealed class ProductBySkuSpecificaiton : Specification<Product>
     {
         var trimmed = sku.Trim();
 
-        Query.Where(p => p.Sku == sku);
+        Query.Where(p => p.Sku == trimmed);
 
         if (excludeId.HasValue && excludeId != Guid.Empty)
             Query.Where(p => p.Id != excludeId);

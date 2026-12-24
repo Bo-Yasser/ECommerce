@@ -3,7 +3,7 @@ using ECommerce.UseCases.Common.Options;
 using FluentValidation;
 using Microsoft.Extensions.Options;
 
-namespace ECommerce.UseCases.Common.Validation;
+namespace ECommerce.UseCases.Common.Validations;
 
 public sealed class CurrencyPriceInputValidator : AbstractValidator<CurrencyPriceInput>
 {

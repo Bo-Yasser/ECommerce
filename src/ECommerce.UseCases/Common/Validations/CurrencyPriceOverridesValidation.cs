@@ -1,6 +1,6 @@
 ﻿using ECommerce.UseCases.Common.Models;
 
-namespace ECommerce.UseCases.Common.Validation;
+namespace ECommerce.UseCases.Common.Validations;
 
 public static class CurrencyPriceOverridesValidation
 {

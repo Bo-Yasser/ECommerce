@@ -1,6 +1,6 @@
 ﻿using ECommerce.Domain.Entities;
 using ECommerce.UseCases.Common.Models;
-using ECommerce.UseCases.Common.Validation;
+using ECommerce.UseCases.Common.Validations;
 using FluentValidation;
 
 namespace ECommerce.UseCases.Features.DeliveryMethods.Commands.UpdateDeliveryMethod;

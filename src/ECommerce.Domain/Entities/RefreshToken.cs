@@ -66,6 +66,11 @@ public class RefreshToken : BaseEntity
         if (string.IsNullOrWhiteSpace(tokenHash))
             return Result.Failure(RefreshTokenErrors.InvalidRefreshToken);
 
+        tokenHash = tokenHash.Trim();
+
+        if(tokenHash.Length > MaxTokenHashLength)
+            return Result.Failure(RefreshTokenErrors.TokenHashLengthExceeded);
+
         TokenHash = tokenHash;
         return Result.Success();
     }

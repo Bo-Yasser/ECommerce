@@ -1,4 +1,6 @@
-﻿namespace ECommerce.Domain.Common.Errors;
+﻿using ECommerce.Domain.Entities;
+
+namespace ECommerce.Domain.Common.Errors;
 
 public static class RefreshTokenErrors
 {
@@ -21,4 +23,9 @@ public static class RefreshTokenErrors
         Error.Validation(
             "RefreshToken.InvalidExpire",
             "Invalid Expiration Time.");
+
+    public static readonly Error TokenHashLengthExceeded =
+        Error.Validation(
+            "RefreshToken.TokenHashLengthExceeded",
+            $"RefreshToken token hash cannot exceed {RefreshToken.MaxTokenHashLength} characters.");
 }

@@ -87,37 +87,52 @@ public class Basket
 
         return itemResult.Value.SetQuantity(quantity);
     }
-    
+
     public Result MergeFrom(Basket other)
     {
         if (other.BuyerId == BuyerId)
             return Result.Failure(BasketErrors.CannotMergeSameBuyer);
 
-        foreach(var item in other.Items)
+        var quantityUpdates = new Dictionary<BasketItem, int>();
+        var itemsToAdd = new List<BasketItem>();
+
+        foreach (var item in other.Items)
         {
-            var existingItemResult = GetItem(item.ProductId);
-            if (existingItemResult.IsFailure)
+            var existingItem =
+                _items.FirstOrDefault(existing => existing.ProductId == item.ProductId)
+                ?? itemsToAdd.FirstOrDefault(existing => existing.ProductId == item.ProductId); // duplicated items if possible to exist, should get it and update it's quantity
+
+            if (existingItem is null)
             {
                 var createItemResult = BasketItem.Create(
                     item.ProductId,
                     item.ProductName,
                     item.PictureUrl,
                     item.Quantity);
+
                 if (createItemResult.IsFailure)
                     return Result.Failure(createItemResult.Error!);
 
-                _items.Add(createItemResult.Value);
+                itemsToAdd.Add(createItemResult.Value!);
                 continue;
             }
 
+            var currentQuantity = quantityUpdates.TryGetValue(existingItem, out var pendingQuantity)
+                ? pendingQuantity
+                : existingItem.Quantity;
+
             var mergedQuantity = Math.Min(
-                existingItemResult.Value.Quantity + item.Quantity,
+                currentQuantity + item.Quantity,
                 BasketItem.MaxQuantity);
 
-            var result = existingItemResult.Value.SetQuantity(mergedQuantity);
-            if (result.IsFailure)
-                return result;
+            quantityUpdates[existingItem] = mergedQuantity;
         }
+
+        foreach (var (item, quantity) in quantityUpdates)
+            item.SetQuantity(quantity);
+
+        _items.AddRange(itemsToAdd);
+
         return Result.Success();
     }
     public void Clear() => _items.Clear();

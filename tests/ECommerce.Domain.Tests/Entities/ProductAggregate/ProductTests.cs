@@ -366,7 +366,11 @@ public sealed class ProductTests
         // Assert
         Assert.True(result.IsSuccess);
 
-        var currencyOverrides = product.PriceOverrides.ToList();
+        var currencyOverrides = product.PriceOverrides;
+
+        Assert.DoesNotContain(
+            "egp",
+            currencyOverrides.Select(price => price.CurrencyCode));
 
         Assert.Equal(requestedCurrencyOverrides[0].CurrencyCode, currencyOverrides[0].CurrencyCode);
         Assert.Equal(requestedCurrencyOverrides[0].Amount, currencyOverrides[0].Amount);
@@ -496,6 +500,61 @@ public sealed class ProductTests
 
         Assert.Equal(expectedCurrencyOverrides[3].CurrencyCode, currencyOverrides[3].CurrencyCode);
         Assert.Equal(expectedCurrencyOverrides[3].Amount, currencyOverrides[3].Amount);
+
+        Assert.Equal(expectedCurrencyOverridesCount, currencyOverrides.Count);
+    }
+
+    [Fact]
+    public void Update_WithValidParameters_ReturnsSuccess()
+    {
+        // Arrange
+        var product = new ProductBuilder().Build();
+
+        var id = product.Id;
+        var newBrandId = Guid.NewGuid();
+        var newTypeId = Guid.NewGuid();
+
+        var newSku = "BBB";
+        var newName = "T-Shirt";
+        var newDescription = "Best T-Shirt";
+        var newBasePrice = 1000.0m;
+
+        List<CurrencyPriceOverride> newCurrencyOverrides =
+        [
+            CurrencyPriceOverride.Create("usd", 10m).Value,
+            CurrencyPriceOverride.Create("egp", 10m).Value,
+        ];
+
+        // Act
+        var result = product.Update(
+            newSku,
+            newName,
+            newDescription,
+            newBasePrice,
+            newBrandId,
+            newTypeId,
+            newCurrencyOverrides);
+
+        var expectedCurrencyOverridesCount = 2;
+
+        // Assert
+        Assert.True(result.IsSuccess);
+
+        Assert.Equal(id, product.Id);
+        Assert.Equal(newSku, product.Sku);
+        Assert.Equal(newName, product.Name);
+        Assert.Equal(newDescription, product.Description);
+        Assert.Equal(newBasePrice, product.BasePriceUsd);
+        Assert.Equal(newBrandId, product.ProductBrandId);
+        Assert.Equal(newTypeId, product.ProductTypeId);
+
+        var currencyOverrides = product.PriceOverrides;
+
+        Assert.Equal(newCurrencyOverrides[0].CurrencyCode, currencyOverrides[0].CurrencyCode);
+        Assert.Equal(newCurrencyOverrides[0].Amount, currencyOverrides[0].Amount);
+
+        Assert.Equal(newCurrencyOverrides[1].CurrencyCode, currencyOverrides[1].CurrencyCode);
+        Assert.Equal(newCurrencyOverrides[1].Amount, currencyOverrides[1].Amount);
 
         Assert.Equal(expectedCurrencyOverridesCount, currencyOverrides.Count);
     }

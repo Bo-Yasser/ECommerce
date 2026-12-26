@@ -54,40 +54,43 @@ public sealed class ShippingAddress
 
     private Result SetRecipientFirstName(string firstName)
     {
-        var trimmed = firstName.Trim();
-        if (string.IsNullOrWhiteSpace(trimmed)) 
+        if (string.IsNullOrWhiteSpace(firstName)) 
             return Result.Failure(OrderErrors.ShippingAddressFirstNameRequired);
 
-        if (trimmed.Length > MaxNameLength) 
+        firstName = firstName.Trim();
+
+        if (firstName.Length > MaxNameLength) 
             return Result.Failure(OrderErrors.ShippingAddressFirstNameLengthExceeded);
 
-        RecipientFirstName = trimmed;
+        RecipientFirstName = firstName;
         return Result.Success();
     }
 
     private Result SetRecipientLastName(string lastName)
     {
-        var trimmed = lastName.Trim();
-        if (string.IsNullOrWhiteSpace(trimmed)) 
+        if (string.IsNullOrWhiteSpace(lastName)) 
             return Result.Failure(OrderErrors.ShippingAddressLastNameRequired);
 
-        if (trimmed.Length > MaxNameLength) 
+        lastName = lastName.Trim();
+
+        if (lastName.Length > MaxNameLength) 
             return Result.Failure(OrderErrors.ShippingAddressLastNameLengthExceeded);
 
-        RecipientLastName = trimmed;
+        RecipientLastName = lastName;
         return Result.Success();
     }
 
     private Result SetPhoneNumber(string phoneNumber)
     {
-        var trimmed = phoneNumber.Trim();
-        if (string.IsNullOrWhiteSpace(trimmed)) 
+        if (string.IsNullOrWhiteSpace(phoneNumber)) 
             return Result.Failure(OrderErrors.ShippingAddressPhoneNumberRequired);
 
-        if (trimmed.Length > MaxPhoneLength) 
+        phoneNumber = phoneNumber.Trim();
+
+        if (phoneNumber.Length > MaxPhoneLength) 
             return Result.Failure(OrderErrors.ShippingAddressPhoneNumberLengthExceeded);
 
-        PhoneNumber = trimmed;
+        PhoneNumber = phoneNumber;
         return Result.Success();
     }
 

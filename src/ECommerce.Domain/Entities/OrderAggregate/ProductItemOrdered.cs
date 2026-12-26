@@ -44,27 +44,29 @@ public sealed class ProductItemOrdered
     }
     private Result SetProductName(string productName)
     {
-        var trimmed = productName.Trim();
-        if (string.IsNullOrWhiteSpace(trimmed))
+        if (string.IsNullOrWhiteSpace(productName))
             return Result.Failure(OrderErrors.ProductItemNameRequired);
 
-        if (trimmed.Length > MaxProductNameLength)
+        productName = productName.Trim();
+
+        if (productName.Length > MaxProductNameLength)
             return Result.Failure(OrderErrors.ProductItemNameLengthExceeded);
 
-        ProductName = trimmed;
+        ProductName = productName;
         return Result.Success();
     }
 
     private Result SetPictureUrl(string pictureUrl)
     {
-        var trimmed = pictureUrl.Trim();
-        if (string.IsNullOrWhiteSpace(trimmed))
+        if (string.IsNullOrWhiteSpace(pictureUrl))
             return Result.Failure(OrderErrors.ProductItemPictureUrlRequired);
 
-        if (trimmed.Length > MaxPictureUrlLength)
+        pictureUrl = pictureUrl.Trim();
+
+        if (pictureUrl.Length > MaxPictureUrlLength)
             return Result.Failure(OrderErrors.ProductItemPictureUrlLengthExceeded);
 
-        PictureUrl = trimmed;
+        PictureUrl = pictureUrl;
         return Result.Success();
     }
 

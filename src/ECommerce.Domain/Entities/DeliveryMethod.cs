@@ -1,5 +1,4 @@
-﻿
-using ECommerce.Domain.Common;
+﻿using ECommerce.Domain.Common;
 using ECommerce.Domain.Common.Errors;
 using ECommerce.Domain.Entities.Pricing;
 
@@ -219,15 +218,15 @@ public sealed class DeliveryMethod : BaseEntity
 
     private static Result<string> ValidateName(string name)
     {
-        var trimmed = name.Trim();
-
-        if (string.IsNullOrWhiteSpace(trimmed))
+        if (string.IsNullOrWhiteSpace(name))
             return Result<string>.Failure(DeliveryMethodErrors.NameRequired);
 
-        if (trimmed.Length > MaxNameLength)
+        name = name.Trim();
+
+        if (name.Length > MaxNameLength)
             return Result<string>.Failure(DeliveryMethodErrors.NameLengthExceeded);
 
-        return Result<string>.Success(trimmed);
+        return Result<string>.Success(name);
     }
 
     private static Result<decimal> ValidateBasePrice(decimal price)
@@ -256,15 +255,16 @@ public sealed class DeliveryMethod : BaseEntity
 
     private static Result<string> ValidateEstimatedDeliveryTime(string estimatedDeliveryTime)
     {
-        var trimmed = estimatedDeliveryTime.Trim();
 
-        if (string.IsNullOrWhiteSpace(trimmed))
+        if (string.IsNullOrWhiteSpace(estimatedDeliveryTime))
             return Result<string>.Failure(DeliveryMethodErrors.EstimatedDeliveryTimeRequired);
 
-        if (trimmed.Length > MaxDeliveryTimeLength)
+        estimatedDeliveryTime =  estimatedDeliveryTime.Trim();
+
+        if (estimatedDeliveryTime.Length > MaxDeliveryTimeLength)
             return Result<string>.Failure(DeliveryMethodErrors.EstimatedDeliveryTimeLengthExceeded);
 
-        return Result<string>.Success(trimmed);
+        return Result<string>.Success(estimatedDeliveryTime);
     }
 
     private static Result ValidateDisplayOrder(int displayOrder)

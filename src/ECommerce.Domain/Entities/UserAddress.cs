@@ -1,5 +1,4 @@
-﻿
-using ECommerce.Domain.Common;
+﻿using ECommerce.Domain.Common;
 using ECommerce.Domain.Common.Errors;
 
 namespace ECommerce.Domain.Entities;
@@ -121,13 +120,21 @@ public sealed class UserAddress : BaseEntity
         string firstName,
         string lastName)
     {
+        if (string.IsNullOrWhiteSpace(firstName) ||
+            string.IsNullOrWhiteSpace(lastName))
+        {
+            return Result<(string FirstName, string LastName)>
+                .Failure(UserAddressErrors.InvalidName);
+        }
+
         var trimmedFirstName = firstName.Trim();
         var trimmedLastName = lastName.Trim();
 
-        if (string.IsNullOrWhiteSpace(trimmedFirstName) || trimmedFirstName.Length > MaxNameLength ||
-            string.IsNullOrWhiteSpace(trimmedLastName) || trimmedLastName.Length > MaxNameLength)
+        if (trimmedFirstName.Length > MaxNameLength ||
+            trimmedLastName.Length > MaxNameLength)
         {
-            return Result<(string FirstName, string LastName)>.Failure(UserAddressErrors.InvalidName);
+            return Result<(string FirstName, string LastName)>
+                .Failure(UserAddressErrors.InvalidName);
         }
 
         return Result<(string FirstName, string LastName)>.Success(
@@ -136,14 +143,16 @@ public sealed class UserAddress : BaseEntity
 
     private static Result<string> ValidatePhoneNumber(string phoneNumber)
     {
-        var trimmedPhoneNumber = phoneNumber.Trim();
 
-        if (string.IsNullOrWhiteSpace(trimmedPhoneNumber) || trimmedPhoneNumber.Length > MaxPhoneLength)
-        {
+        if (string.IsNullOrWhiteSpace(phoneNumber))
             return Result<string>.Failure(UserAddressErrors.InvalidPhoneNumber);
-        }
 
-        return Result<string>.Success(trimmedPhoneNumber);
+        phoneNumber = phoneNumber.Trim();
+
+       if(phoneNumber.Length > MaxPhoneLength)
+            return Result<string>.Failure(UserAddressErrors.InvalidPhoneNumber);
+
+        return Result<string>.Success(phoneNumber);
     }
 
     private static Result<(string Country, string City, string Street, string PostalCode)> ValidateLocation(

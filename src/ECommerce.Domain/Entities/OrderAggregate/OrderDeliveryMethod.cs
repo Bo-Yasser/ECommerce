@@ -38,14 +38,15 @@ public sealed class OrderDeliveryMethod
 
     private Result SetDeliveryMethodName(string name)
     {
-        var trimmed = name.Trim();
-        if (string.IsNullOrWhiteSpace(trimmed))
+        if (string.IsNullOrWhiteSpace(name))
             return Result.Failure(OrderErrors.OrderDeliveryMethodNameRequired);
 
-        if (trimmed.Length > MaxNameLength)
+        name = name.Trim();
+
+        if (name.Length > MaxNameLength)
             return Result.Failure(OrderErrors.OrderDeliveryMethodNameLengthExceeded);
 
-        DeliveryMethodName = trimmed;
+        DeliveryMethodName = name;
         return Result.Success();
     }
 
@@ -63,14 +64,15 @@ public sealed class OrderDeliveryMethod
 
     private Result SetDeliveryMethodEstimatedTime(string estimatedTime)
     {
-        var trimmed = estimatedTime.Trim();
-        if (string.IsNullOrWhiteSpace(trimmed))
+        if (string.IsNullOrWhiteSpace(estimatedTime))
             return Result.Failure(OrderErrors.OrderDeliveryMethodTimeRequired);
 
-        if (trimmed.Length > MaxEstimatedTimeLength)
+        estimatedTime = estimatedTime.Trim();
+
+        if (estimatedTime.Length > MaxEstimatedTimeLength)
             return Result.Failure(OrderErrors.OrderDeliveryMethodTimeLengthExceeded);
 
-        DeliveryMethodEstimatedTime = trimmed;
+        DeliveryMethodEstimatedTime = estimatedTime;
         return Result.Success();
     }
 

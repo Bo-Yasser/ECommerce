@@ -1,4 +1,5 @@
-﻿using FluentValidation;
+﻿using ECommerce.Domain.Entities;
+using FluentValidation;
 
 namespace ECommerce.UseCases.Features.Basket.Commands.AddBasketItem;
 
@@ -12,7 +13,7 @@ public sealed class AddBasketItemCommandValidator : AbstractValidator<AddBasketI
 
 
         RuleFor(command => command.Quantity)
-            .GreaterThan(0)
-            .WithMessage("The quantity of the item to add must be greater than zero.");
+            .InclusiveBetween(BasketItem.MinQuantity, BasketItem.MaxQuantity)
+            .WithMessage($"Quantity must be between {BasketItem.MinQuantity} and {BasketItem.MaxQuantity}.");
     }
 }

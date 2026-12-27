@@ -1,4 +1,6 @@
-﻿namespace ECommerce.Domain.Common.Errors;
+﻿using ECommerce.Domain.Entities;
+
+namespace ECommerce.Domain.Common.Errors;
 
 public static class BasketErrors
 {
@@ -22,15 +24,25 @@ public static class BasketErrors
             "Basket.InvalidProductId",
             "Product id is required.");
 
-    public static readonly Error InvalidProductName =
+    public static readonly Error ProductNameRequired =
         Error.Validation(
-            "Basket.InvalidProductName",
+            "Basket.ProductNameRequired",
             "Product name is required.");
 
-    public static readonly Error InvalidPictureUrl =
+    public static readonly Error ProductNameLengthExceeded =
         Error.Validation(
-            "Basket.InvalidPictureUrl",
+            "Basket.ProductNameLengthExceeded",
+            $"Product name cannot exceed {BasketItem.MaxProductNameLength} characters.");
+
+    public static readonly Error ProductPictureUrlRequired =
+        Error.Validation(
+            "Basket.ProductPictureUrlRequired",
             "Product picture url is required.");
+
+    public static readonly Error ProductPictureUrlLengthExceeded =
+        Error.Validation(
+            "Basket.ProductPictureUrlLengthExceeded",
+            $"Product picture URL cannot exceed {BasketItem.MaxProductPictureUrlLength} characters.");
 
     public static readonly Error InvalidUnitPrice =
         Error.Validation(
@@ -40,7 +52,7 @@ public static class BasketErrors
     public static readonly Error InvalidQuantity =
         Error.Validation(
             "Basket.InvalidQuantity",
-            $"Quantity must be between {Entities.BasketItem.MinQuantity} and {Entities.BasketItem.MaxQuantity}.");
+            $"Quantity must be between {BasketItem.MinQuantity} and {BasketItem.MaxQuantity}.");
 
     public static readonly Error InvalidQuantityIncrement =
         Error.Validation(
@@ -50,7 +62,7 @@ public static class BasketErrors
     public static readonly Error QuantityTooHigh =
         Error.Validation(
             "Basket.QuantityTooHigh",
-            $"Total quantity for a product cannot exceed {Entities.BasketItem.MaxQuantity}.");
+            $"Total quantity for a product cannot exceed {BasketItem.MaxQuantity}.");
 
     public static readonly Error ItemNotFound =
         Error.NotFound(

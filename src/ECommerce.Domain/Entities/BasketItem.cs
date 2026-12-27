@@ -1,6 +1,5 @@
 ﻿using ECommerce.Domain.Common;
 using ECommerce.Domain.Common.Errors;
-using ECommerce.Domain.Entities.ProductAggregate;
 using System.Text.Json.Serialization;
 
 namespace ECommerce.Domain.Entities;
@@ -9,6 +8,9 @@ public class BasketItem
 {
     public const int MinQuantity = 1;
     public const int MaxQuantity = 99;
+    public const int MaxProductNameLength = 200;
+    public const int MaxProductPictureUrlLength = 500;
+
 
 
     public Guid ProductId { get; private set; }
@@ -111,27 +113,27 @@ public class BasketItem
     private static Result<string> ValidateProductName(string productName)
     {
         if (string.IsNullOrWhiteSpace(productName))
-            return Result<string>.Failure(BasketErrors.InvalidProductName);
+            return Result<string>.Failure(BasketErrors.ProductNameRequired);
 
-        var trimmed = productName.Trim();
+        productName =  productName.Trim();
 
-        if (trimmed.Length > Product.MaxNameLength)
-            return Result<string>.Failure(BasketErrors.InvalidProductName);
+        if (productName.Length > MaxProductNameLength)
+            return Result<string>.Failure(BasketErrors.ProductNameLengthExceeded);
 
-        return Result<string>.Success(trimmed);
+        return Result<string>.Success(productName);
     }
 
     private static Result<string> ValidatePictureUrl(string pictureUrl)
     {
         if (string.IsNullOrWhiteSpace(pictureUrl))
-            return Result<string>.Failure(BasketErrors.InvalidPictureUrl);
+            return Result<string>.Failure(BasketErrors.ProductPictureUrlRequired);
 
-        var trimmed = pictureUrl.Trim();
+        pictureUrl = pictureUrl.Trim();
 
-        if (trimmed.Length > Product.MaxMainPictureUrlLength)
-            return Result<string>.Failure(BasketErrors.InvalidPictureUrl);
+        if (pictureUrl.Length > MaxProductPictureUrlLength)
+            return Result<string>.Failure(BasketErrors.ProductPictureUrlLengthExceeded);
 
-        return Result<string>.Success(trimmed);
+        return Result<string>.Success(pictureUrl);
     }
 
     private static Result<int> ValidateQuantity(int quantity)

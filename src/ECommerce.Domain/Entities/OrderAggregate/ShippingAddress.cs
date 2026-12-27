@@ -96,27 +96,42 @@ public sealed class ShippingAddress
 
     private Result SetLocation(string country, string city, string street, string postalCode)
     {
-        var trimmedCountry = country?.Trim();
-        var trimmedCity = city?.Trim();
-        var trimmedStreet = street?.Trim();
-        var trimmedPostalCode = postalCode?.Trim();
+        if (string.IsNullOrWhiteSpace(country))
+            return Result.Failure(OrderErrors.ShippingAddressCountryRequired);
 
-        if (string.IsNullOrWhiteSpace(trimmedCountry) || trimmedCountry.Length > MaxCountryLength ||
-            string.IsNullOrWhiteSpace(trimmedCity) || trimmedCity.Length > MaxCityLength ||
-            string.IsNullOrWhiteSpace(trimmedStreet) || trimmedStreet.Length > MaxStreetLength)
-        {
-            return Result.Failure(OrderErrors.ShippingAddressInvalidLocation);
-        }
+        country = country.Trim();
 
-        if (string.IsNullOrWhiteSpace(trimmedPostalCode) || trimmedPostalCode.Length > MaxPostalCodeLength)
-        {
-            return Result.Failure(OrderErrors.ShippingAddressInvalidPostalCode);
-        }
+        if (country.Length > MaxCountryLength)
+            return Result.Failure(OrderErrors.ShippingAddressCountryLengthExceeded);
 
-        Country = trimmedCountry;
-        City = trimmedCity;
-        Street = trimmedStreet;
-        PostalCode = trimmedPostalCode;
+        if (string.IsNullOrWhiteSpace(city))
+            return Result.Failure(OrderErrors.ShippingAddressCityRequired);
+
+        city = city.Trim();
+
+        if (city.Length > MaxCityLength)
+            return Result.Failure(OrderErrors.ShippingAddressCityLengthExceeded);
+
+        if (string.IsNullOrWhiteSpace(street))
+            return Result.Failure(OrderErrors.ShippingAddressStreetRequired);
+
+        street = street.Trim();
+
+        if (street.Length > MaxStreetLength)
+            return Result.Failure(OrderErrors.ShippingAddressStreetLengthExceeded);
+
+        if (string.IsNullOrWhiteSpace(postalCode))
+            return Result.Failure(OrderErrors.ShippingAddressPostalCodeRequired);
+
+        postalCode = postalCode.Trim();
+
+        if (postalCode.Length > MaxPostalCodeLength)
+            return Result.Failure(OrderErrors.ShippingAddressPostalCodeLengthExceeded);
+
+        Country = country;
+        City = city;
+        Street = street;
+        PostalCode = postalCode;
 
         return Result.Success();
     }

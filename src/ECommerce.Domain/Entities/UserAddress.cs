@@ -105,6 +105,9 @@ public sealed class UserAddress : BaseEntity
         return Result.Success();
     }
 
+    public void RemoveDefaultStatus() => IsDefault = false;
+    public void SetDefaultStatus() => IsDefault = true;
+
     private static Result ValidateIdAndUserId(Guid userId, Guid id)
     {
         if (id == Guid.Empty)
@@ -120,37 +123,40 @@ public sealed class UserAddress : BaseEntity
         string firstName,
         string lastName)
     {
-        if (string.IsNullOrWhiteSpace(firstName) ||
-            string.IsNullOrWhiteSpace(lastName))
-        {
+        if (string.IsNullOrWhiteSpace(firstName))
             return Result<(string FirstName, string LastName)>
-                .Failure(UserAddressErrors.InvalidName);
-        }
+                .Failure(UserAddressErrors.FirstNameRequired);
 
-        var trimmedFirstName = firstName.Trim();
-        var trimmedLastName = lastName.Trim();
+        firstName = firstName.Trim();
 
-        if (trimmedFirstName.Length > MaxNameLength ||
-            trimmedLastName.Length > MaxNameLength)
-        {
+        if (firstName.Length > MaxNameLength)
             return Result<(string FirstName, string LastName)>
-                .Failure(UserAddressErrors.InvalidName);
-        }
+                .Failure(UserAddressErrors.FirstNameLengthExceeded);
+
+        if (string.IsNullOrWhiteSpace(lastName))
+            return Result<(string FirstName, string LastName)>
+                .Failure(UserAddressErrors.LastNameRequired);
+
+        lastName = lastName.Trim();
+
+        if (lastName.Length > MaxNameLength)
+            return Result<(string FirstName, string LastName)>
+                .Failure(UserAddressErrors.LastNameLengthExceeded);
 
         return Result<(string FirstName, string LastName)>.Success(
-            (trimmedFirstName, trimmedLastName));
+            (firstName, lastName));
     }
 
     private static Result<string> ValidatePhoneNumber(string phoneNumber)
     {
 
         if (string.IsNullOrWhiteSpace(phoneNumber))
-            return Result<string>.Failure(UserAddressErrors.InvalidPhoneNumber);
+            return Result<string>.Failure(UserAddressErrors.PhoneNumberRequired);
 
         phoneNumber = phoneNumber.Trim();
 
        if(phoneNumber.Length > MaxPhoneLength)
-            return Result<string>.Failure(UserAddressErrors.InvalidPhoneNumber);
+            return Result<string>.Failure(UserAddressErrors.PhoneNumberLengthExceeded);
 
         return Result<string>.Success(phoneNumber);
     }
@@ -161,29 +167,47 @@ public sealed class UserAddress : BaseEntity
         string street,
         string postalCode)
     {
-        var trimmedCountry = country?.Trim();
-        var trimmedCity = city?.Trim();
-        var trimmedStreet = street?.Trim();
-        var trimmedPostalCode = postalCode?.Trim();
-
-        if (string.IsNullOrWhiteSpace(trimmedCountry) || trimmedCountry.Length > MaxCountryLength ||
-            string.IsNullOrWhiteSpace(trimmedCity) || trimmedCity.Length > MaxCityLength ||
-            string.IsNullOrWhiteSpace(trimmedStreet) || trimmedStreet.Length > MaxStreetLength)
-        {
+        if (string.IsNullOrWhiteSpace(country))
             return Result<(string Country, string City, string Street, string PostalCode)>
-                .Failure(UserAddressErrors.InvalidLocation);
-        }
+                .Failure(UserAddressErrors.CountryRequired);
 
-        if (string.IsNullOrWhiteSpace(trimmedPostalCode) || trimmedPostalCode.Length > MaxPostalCodeLength)
-        {
+        country = country.Trim();
+
+        if (country.Length > MaxCountryLength)
             return Result<(string Country, string City, string Street, string PostalCode)>
-                .Failure(UserAddressErrors.InvalidPostalCode);
-        }
+                .Failure(UserAddressErrors.CountryLengthExceeded);
 
-        return Result<(string Country, string City, string Street, string PostalCode)>.Success(
-            (trimmedCountry!, trimmedCity!, trimmedStreet!, trimmedPostalCode!));
+        if (string.IsNullOrWhiteSpace(city))
+            return Result<(string Country, string City, string Street, string PostalCode)>
+                .Failure(UserAddressErrors.CityRequired);
+
+        city = city.Trim();
+
+        if (city.Length > MaxCityLength)
+            return Result<(string Country, string City, string Street, string PostalCode)>
+                .Failure(UserAddressErrors.CityLengthExceeded);
+
+        if (string.IsNullOrWhiteSpace(street))
+            return Result<(string Country, string City, string Street, string PostalCode)>
+                .Failure(UserAddressErrors.StreetRequired);
+
+        street = street.Trim();
+
+        if (street.Length > MaxStreetLength)
+            return Result<(string Country, string City, string Street, string PostalCode)>
+                .Failure(UserAddressErrors.StreetLengthExceeded);
+
+        if (string.IsNullOrWhiteSpace(postalCode))
+            return Result<(string Country, string City, string Street, string PostalCode)>
+                .Failure(UserAddressErrors.PostalCodeRequired);
+
+        postalCode = postalCode.Trim();
+
+        if (postalCode.Length > MaxPostalCodeLength)
+            return Result<(string Country, string City, string Street, string PostalCode)>
+                .Failure(UserAddressErrors.PostalCodeLengthExceeded);
+
+        return Result<(string Country, string City, string Street, string PostalCode)>
+            .Success((country, city, street, postalCode));
     }
-
-    public void RemoveDefaultStatus() => IsDefault = false;
-    public void SetDefaultStatus() => IsDefault = true;
 }

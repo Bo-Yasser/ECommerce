@@ -156,11 +156,45 @@ public static class OrderErrors
     public static readonly Error ShippingAddressPhoneNumberLengthExceeded =
         Error.Validation("Order.ShippingAddress.PhoneNumberLengthExceeded", $"Phone number cannot exceed {ShippingAddress.MaxPhoneLength} characters.");
 
-    public static readonly Error ShippingAddressInvalidLocation =
-            Error.Validation("Order.ShippingAddress.InvalidLocation", "Country, City, and Street are required and must be within valid length limits.");
+    public static readonly Error ShippingAddressCountryRequired =
+        Error.Validation(
+            "Order.ShippingAddress.CountryRequired",
+            "Country is required.");
 
-    public static readonly Error ShippingAddressInvalidPostalCode =
-        Error.Validation("Order.ShippingAddress.InvalidPostalCode", "Postal code is required and must be within valid length limits.");
+    public static readonly Error ShippingAddressCountryLengthExceeded =
+        Error.Validation(
+            "Order.ShippingAddress.CountryLengthExceeded",
+            $"Country cannot exceed {ShippingAddress.MaxCountryLength} characters.");
+
+    public static readonly Error ShippingAddressCityRequired =
+        Error.Validation(
+            "Order.ShippingAddress.CityRequired",
+            "City is required.");
+
+    public static readonly Error ShippingAddressCityLengthExceeded =
+        Error.Validation(
+            "Order.ShippingAddress.CityLengthExceeded",
+            $"City cannot exceed {ShippingAddress.MaxCityLength} characters.");
+
+    public static readonly Error ShippingAddressStreetRequired =
+        Error.Validation(
+            "Order.ShippingAddress.StreetRequired",
+            "Street is required.");
+
+    public static readonly Error ShippingAddressStreetLengthExceeded =
+        Error.Validation(
+            "Order.ShippingAddress.StreetLengthExceeded",
+            $"Street cannot exceed {ShippingAddress.MaxStreetLength} characters.");
+
+    public static readonly Error ShippingAddressPostalCodeRequired =
+        Error.Validation(
+            "Order.ShippingAddress.PostalCodeRequired",
+            "Postal code is required.");
+
+    public static readonly Error ShippingAddressPostalCodeLengthExceeded =
+        Error.Validation(
+            "Order.ShippingAddress.PostalCodeLengthExceeded",
+            $"Postal code cannot exceed {ShippingAddress.MaxPostalCodeLength} characters.");
 
     public static readonly Error ShippingAddressNotOwned =
         Error.Validation("Order.ShippingAddress.NotOwned", "The shipping address does not belong to this user.");

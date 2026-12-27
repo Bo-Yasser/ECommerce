@@ -66,6 +66,12 @@ public sealed class ProductItemOrdered
         if (pictureUrl.Length > MaxPictureUrlLength)
             return Result.Failure(OrderErrors.ProductItemPictureUrlLengthExceeded);
 
+        if (!Uri.TryCreate(pictureUrl, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        {
+            return Result.Failure(OrderErrors.ProductItemPictureUrlInvalid);
+        }
+
         PictureUrl = pictureUrl;
         return Result.Success();
     }

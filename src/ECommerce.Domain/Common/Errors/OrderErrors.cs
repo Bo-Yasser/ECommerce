@@ -109,6 +109,9 @@ public static class OrderErrors
     public static readonly Error ProductItemPictureUrlLengthExceeded =
         Error.Validation("Order.ProductItem.PictureUrlLengthExceeded", $"Product picture URL in order item cannot exceed {ProductItemOrdered.MaxPictureUrlLength} characters.");
 
+    public static readonly Error ProductItemPictureUrlInvalid =
+        Error.Validation("Order.ProductItem.PictureUrlInvalid", "Product picture URL in order item must be an absolute HTTP or HTTPS URL.");
+
     public static readonly Error ProductItemNegativePrice =
          Error.Validation("Order.ProductItem.NegativePrice", "Product unit price in order item cannot be negative.");
 

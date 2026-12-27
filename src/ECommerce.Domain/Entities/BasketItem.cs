@@ -133,6 +133,12 @@ public class BasketItem
         if (pictureUrl.Length > MaxProductPictureUrlLength)
             return Result<string>.Failure(BasketErrors.ProductPictureUrlLengthExceeded);
 
+        if (!Uri.TryCreate(pictureUrl, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        {
+            return Result<string>.Failure(BasketErrors.ProductPictureUrlInvalid);
+        }
+
         return Result<string>.Success(pictureUrl);
     }
 

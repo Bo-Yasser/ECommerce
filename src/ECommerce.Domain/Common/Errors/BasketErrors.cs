@@ -44,6 +44,11 @@ public static class BasketErrors
             "Basket.ProductPictureUrlLengthExceeded",
             $"Product picture URL cannot exceed {BasketItem.MaxProductPictureUrlLength} characters.");
 
+    public static readonly Error ProductPictureUrlInvalid =
+        Error.Validation(
+            "Basket.ProductPictureUrlInvalid",
+            "Product picture URL must be an absolute HTTP or HTTPS URL.");
+
     public static readonly Error InvalidUnitPrice =
         Error.Validation(
             "Basket.InvalidUnitPrice",

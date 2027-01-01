@@ -20,16 +20,6 @@ public class Basket
         _items = items.ToList();
     }
 
-    public static Result<Basket> Create(
-        Guid buyerId,
-        List<BasketItem> items)
-    {
-        if (buyerId == Guid.Empty)
-            return Result<Basket>.Failure(BasketErrors.InvalidBuyerId);
-
-        return Result<Basket>.Success(new Basket(buyerId, items));
-    }
-
     public static Result<Basket> CreateEmpty(Guid buyerId)
     {
         if (buyerId == Guid.Empty)
@@ -98,9 +88,7 @@ public class Basket
 
         foreach (var item in other.Items)
         {
-            var existingItem =
-                _items.FirstOrDefault(existing => existing.ProductId == item.ProductId)
-                ?? itemsToAdd.FirstOrDefault(existing => existing.ProductId == item.ProductId); // duplicated items if possible to exist, should get it and update it's quantity
+            var existingItem = _items.FirstOrDefault(existing => existing.ProductId == item.ProductId);
 
             if (existingItem is null)
             {
@@ -135,10 +123,10 @@ public class Basket
 
         return Result.Success();
     }
-    public void Clear() => _items.Clear();
 
     public int GetItemQuantity(Guid productId)
         => _items.FirstOrDefault(item => item.ProductId == productId)?.Quantity ?? 0;
+
     private Result<BasketItem> GetItem(Guid productId)
     {
         var item = _items.FirstOrDefault(item => item.ProductId == productId);
